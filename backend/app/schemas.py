@@ -37,6 +37,8 @@ class UserOut(BaseModel):
     locked_until: datetime | None = None
     failed_logins: int = 0
     password_changed_at: datetime | None = None
+    # Acciones registradas en los últimos 30 días (solo en el listado de administración).
+    actions_30d: int = 0
 
 
 ROLE_PATTERN = "^(superadmin|evaluador_tecnico|evaluador_clinico|tomador_decisiones|revisor_pares)$"
@@ -61,6 +63,7 @@ class PermissionOption(BaseModel):
 
 class UserActiveUpdate(BaseModel):
     is_active: bool
+    reason: str = Field(default="", max_length=500)
 
 
 class UserCreate(BaseModel):
@@ -75,6 +78,8 @@ class UserUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=255)
     role: str | None = Field(default=None, pattern=ROLE_PATTERN)
     is_active: bool | None = None
+    # Motivo del cambio de perfil o de estado; queda en la historia de la cuenta.
+    reason: str = Field(default="", max_length=500)
 
 
 class UserCredentialOut(BaseModel):
