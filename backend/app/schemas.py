@@ -555,6 +555,8 @@ class ChatSendOut(BaseModel):
     session: ChatSessionOut
     answer: ChatMessageOut
     model_used: str
+    # Preguntas para seguir la conversación, en el idioma de la interfaz.
+    suggestions: list[str] = []
 
 
 # --------------------------------------------------------------------------- #

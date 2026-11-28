@@ -150,4 +150,13 @@ export default {
   "No útil": "Not useful",
   "En la memoria": "In the memory",
   "Pasar a nota": "Turn into a note",
+
+  // Asistente que conoce el sistema (7.25.0)
+  "Cómo funciona el sistema": "How the system works",
+  "Fuentes sugeridas": "Suggested sources",
+  "Pregunte qué es algo y cómo se calcula, pida las cifras de hoy o adjunte señales, tecnologías, fuentes o informes para resumir, comparar o redactar una nota.": "Ask what something is and how it is calculated, ask for today's figures, or attach signals, technologies, sources or reports to summarise, compare or draft a note.",
+  "Pregúnteme por cualquier parte del sistema": "Ask me about any part of the system",
+  "Le explico qué es y cómo se calcula, con los parámetros vigentes y las cifras de hoy.": "I explain what it is and how it is calculated, with the current parameters and today's figures.",
+  "Puede seguir con:": "You can continue with:",
+  "Concepto del sistema": "System concept",
 };

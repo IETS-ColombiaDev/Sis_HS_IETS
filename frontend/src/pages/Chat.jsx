@@ -45,7 +45,13 @@ const TYPE_FILTERS = [
   { key: "bulletin", label: t("Boletines") },
 ];
 const NOTE_LINKABLE = ["finding", "source", "recommendation"];
-const ORIGIN_LABEL = { elegido: t("Adjuntos por usted"), memoria: t("Memoria del equipo"), encontrado: t("Encontrados por el asistente") };
+const ORIGIN_LABEL = {
+  elegido: t("Adjuntos por usted"),
+  sistema: t("Cómo funciona el sistema"),
+  sugerido: t("Fuentes sugeridas"),
+  memoria: t("Memoria del equipo"),
+  encontrado: t("Encontrados por el asistente"),
+};
 const MESSAGE_MAX = 4000;
 const TITLE_MAX = 120;
 const MAX_REFS = 12;
@@ -159,7 +165,7 @@ function ContextPicker({ open, onClose, selected, onChange }) {
 /** Registros con los que se armó una respuesta, agrupados por origen y con enlace. */
 function AnswerRefs({ refs }) {
   if (!refs?.length) return null;
-  const groups = ["elegido", "memoria", "encontrado"].map((origin) => ({ origin, items: refs.filter((r) => r.origin === origin) })).filter((g) => g.items.length);
+  const groups = ["elegido", "sistema", "sugerido", "memoria", "encontrado"].map((origin) => ({ origin, items: refs.filter((r) => r.origin === origin) })).filter((g) => g.items.length);
   return (
     <div className="ch-refs" data-testid="chat-refs">
       {groups.map((g) => (
@@ -351,6 +357,9 @@ export default function Chat() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Qué preguntar (según los datos de hoy y la pantalla de origen) y cómo seguir tras una respuesta.
+  const [suggest, setSuggest] = useState({ questions: [], topics: [] });
+  const [followups, setFollowups] = useState([]);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState("conversaciones");
@@ -414,6 +423,7 @@ export default function Chat() {
       const { data } = await api.get(`/chat/sessions/${id}`);
       setActiveId(id);
       setMessages(data.messages);
+      setFollowups([]);
       setContext(data.context || []);
       // Si la última pregunta quedó sin respuesta, se ofrece reintentar.
       setFailed(data.messages.length > 0 && data.messages[data.messages.length - 1].role === "user");
@@ -423,6 +433,14 @@ export default function Chat() {
       setUrl(null);
     }
   };
+
+  useEffect(() => {
+    api
+      .get("/chat/suggestions", { params: { path: params.get("desde") || "" } })
+      .then(({ data }) => setSuggest({ questions: data?.questions || [], topics: data?.topics || [] }))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Enlaces directos: /chat?c=12 abre una conversación; /chat?adjuntar=finding:3,source:8 empieza con contexto.
   useEffect(() => {
@@ -454,6 +472,7 @@ export default function Chat() {
   const newChat = () => {
     setActiveId(null);
     setMessages([]);
+    setFollowups([]);
     setContext([]);
     setFailed(false);
     setUrl(null);
@@ -604,6 +623,7 @@ export default function Chat() {
     if (!message || sending || message.length > MESSAGE_MAX) return;
     if (text == null) setInput("");
     setFailed(false);
+    setFollowups([]);
     setMessages((m) => [...m, { id: `tmp-${Date.now()}`, role: "user", content: message }]);
     setSending(true);
     try {
@@ -615,6 +635,7 @@ export default function Chat() {
       setActiveId(data.session.id);
       setUrl(data.session.id);
       setMessages((m) => [...m, data.answer]);
+      setFollowups(data.suggestions || []);
       // El servidor devuelve el contexto validado dentro de las referencias de la respuesta.
       const chosen = (data.answer.refs || []).filter((r) => r.origin === "elegido");
       if (context.length) setContext(chosen);
@@ -659,6 +680,7 @@ export default function Chat() {
     try {
       const { data } = await api.post(`/chat/sessions/${activeId}/retry`, null, { timeout: AI_TIMEOUT });
       setMessages((m) => [...m, data.answer]);
+      setFollowups(data.suggestions || []);
       loadSessions();
     } catch (e) {
       toast.error(apiError(e, t("No se pudo responder")));
@@ -780,7 +802,7 @@ export default function Chat() {
               <EmptyState
                 icon="💬"
                 title={t("Trabaje con lo que el sistema ya sabe")}
-                message={t("Adjunte señales, tecnologías, fuentes o informes y pida un resumen, una comparación o una nota. O pregunte sin adjuntar: el asistente busca por su cuenta.")}
+                message={t("Pregunte qué es algo y cómo se calcula, pida las cifras de hoy o adjunte señales, tecnologías, fuentes o informes para resumir, comparar o redactar una nota.")}
               />
               {!aiOn && (
                 <p className="fb-public-note" data-testid="chat-degraded">
@@ -792,13 +814,26 @@ export default function Chat() {
                 <li><strong>{t("Pregunte")}</strong> {t("o use una acción rápida: resumir, comparar, riesgos.")}</li>
                 <li><strong>{t("Aproveche")}</strong> {t("la respuesta: márquela útil, guárdela en la memoria o pásela a una nota.")}</li>
               </ol>
-              <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
-                {SUGGESTIONS.map((s) => (
+              <div style={{ display: "grid", gap: 10, marginTop: 8 }} data-testid="chat-suggestions">
+                {(suggest.questions.length ? suggest.questions.map((q) => q.text) : SUGGESTIONS).map((s) => (
                   <button key={s} type="button" className="ch-suggestion" onClick={() => send(s)}>
                     {s}
                   </button>
                 ))}
               </div>
+              {suggest.topics.length > 0 && (
+                <div className="ch-topics" data-testid="chat-topics">
+                  <strong>{t("Pregúnteme por cualquier parte del sistema")}</strong>
+                  <p>{t("Le explico qué es y cómo se calcula, con los parámetros vigentes y las cifras de hoy.")}</p>
+                  <div className="ch-topics-list">
+                    {suggest.topics.map((topic) => (
+                      <button key={topic.id} type="button" className="ch-chip" onClick={() => send(topic.question)} title={topic.question} data-testid={`chat-topic-${topic.id}`}>
+                        {topic.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="ch-thread">
@@ -817,6 +852,16 @@ export default function Chat() {
               {sending && (
                 <div className="ch-waiting">
                   <Spinner size={18} /> {context.length ? t("Leyendo los {n} elementos adjuntos...", { n: context.length }) : t("Analizando la información disponible...")}
+                </div>
+              )}
+              {!sending && !failed && followups.length > 0 && (
+                <div className="ch-followups" data-testid="chat-followups">
+                  <span>{t("Puede seguir con:")}</span>
+                  {followups.map((q) => (
+                    <button key={q} type="button" className="ch-chip" onClick={() => send(q)}>
+                      {q}
+                    </button>
+                  ))}
                 </div>
               )}
               {failed && !sending && (

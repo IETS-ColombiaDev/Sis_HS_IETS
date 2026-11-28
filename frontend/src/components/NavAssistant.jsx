@@ -256,6 +256,20 @@ export default function NavAssistant({ onOpenGuide }) {
                   </button>
                 ))}
               </div>
+              <p className="na-concepts">
+                {t("¿Quiere saber qué es algo o cómo se calcula (cribado, priorización, horizonte, modelo analítico)?")}{" "}
+                <button
+                  type="button"
+                  className="na-link"
+                  data-testid="nav-assistant-ask-ai"
+                  onClick={() => {
+                    setOpen(false);
+                    navigate(`/chat?desde=${encodeURIComponent(location.pathname)}`);
+                  }}
+                >
+                  {t("Pregúntele al Asistente IA →")}
+                </button>
+              </p>
             </div>
 
             {messages.map((m, i) =>
