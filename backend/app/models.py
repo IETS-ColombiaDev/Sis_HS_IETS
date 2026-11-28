@@ -985,11 +985,15 @@ class ReviewAssignment(Base):
     coi_has_conflict: Mapped[bool] = mapped_column(Boolean, default=False)
     coi_signed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    # invitado | en_lectura | observado | aprobado
+    # invitado | invitacion_enviada | en_lectura | observado | aprobado | declinado | revocado
     status: Mapped[str] = mapped_column(String(20), default="invitado", index=True)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[str] = mapped_column(String(255), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Portal del revisor: cuando abrio el enlace por primera vez y por que declino.
+    first_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decline_reason: Mapped[str] = mapped_column(Text, default="", server_default="")
+    declined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ReviewComment(Base):

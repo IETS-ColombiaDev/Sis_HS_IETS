@@ -139,6 +139,7 @@ const ASSIGNMENT_STATUS = {
   aprobado: t("Aprobado"),
   observado: t("Con observaciones"),
   revocado: t("Revocado"),
+  declinado: t("Declinó la invitación"),
 };
 
 const TRANSITION_LABELS = {
@@ -717,7 +718,7 @@ export default function Evaluation() {
     return `${i.commercial_name} ${i.inn_name} ${i.cluster_name}`.toLowerCase().includes(needle);
   });
 
-  const activeAssignments = (doc?.assignments || []).filter((a) => a.status !== "revocado");
+  const activeAssignments = (doc?.assignments || []).filter((a) => !["revocado", "declinado"].includes(a.status));
   const hints = doc?.transition_hints || {};
   const comments = doc?.comments || [];
   const openComments = comments.filter((c) => !c.resolved_at);
@@ -1203,7 +1204,7 @@ export default function Evaluation() {
                       <ul className="eval-reviewers" data-testid="eval-reviewers">
                         {(doc.assignments || []).map((a) => {
                           const days = a.expires_at && a.kind === "externo" ? daysUntil(a.expires_at) : null;
-                          const waiting = !["aprobado", "observado", "revocado"].includes(a.status);
+                          const waiting = !["aprobado", "observado", "revocado", "declinado"].includes(a.status);
                           return (
                             <li key={a.id} className={`eval-reviewer is-${a.status}`}>
                               <div className="eval-reviewer-main">
@@ -1225,6 +1226,21 @@ export default function Evaluation() {
                                       : t("vence {fecha}", { fecha: fmtDate(a.expires_at) }) + ` · ${t("quedan {n} día(s)", { n: days })}`
                                     : null}
                                 </span>
+                                {a.kind === "externo" && waiting && (
+                                  <span className="eval-reviewer-dates" data-testid={`eval-reviewer-opened-${a.id}`}>
+                                    {a.first_opened_at
+                                      ? t("Abrió el enlace el {fecha}", { fecha: fmtDate(a.first_opened_at) })
+                                      : t("Aún no abre el enlace")}
+                                  </span>
+                                )}
+                                {a.status === "declinado" && (
+                                  <span className="eval-reviewer-dates" data-testid={`eval-reviewer-declined-${a.id}`}>
+                                    {a.declined_at
+                                      ? t("Declinó el {fecha}", { fecha: fmtDate(a.declined_at) })
+                                      : t("Declinó la invitación")}
+                                    {a.decline_reason ? ` · ${t("Motivo: {motivo}", { motivo: a.decline_reason })}` : ""}
+                                  </span>
+                                )}
                               </div>
                               {canInvite && a.kind === "externo" && waiting && doc.status !== "publicado" && (
                                 <HintButton

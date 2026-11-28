@@ -109,6 +109,11 @@
   background: #fffbeb;
   color: #92400e;
 }
+.eval-q-chip.is-state-declinado {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
 .eval-q-chip.is-state-revocado {
   background: #f1f5f9;
   color: #94a3b8;
