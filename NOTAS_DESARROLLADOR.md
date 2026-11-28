@@ -1459,3 +1459,81 @@ ajustado (el título de la conversación ahora también está en la cabecera).
 
 - Los registros usados como contexto siguen guardados como texto (`sources_used`), sin enlace a la señal o la fuente.
 - El chat del grafo del tablero (`components/StrategyGraph.jsx`) no tiene reintento ni exporte.
+
+## Auditoría robusta: integridad verificada, búsqueda, resumen y exporte (27-11-2026, versión 7.19.0)
+
+**Por qué.** La pantalla afirmaba que el motor rechaza modificar la bitácora, pero nada lo comprobaba:
+`harden_audit_log` solo deja una advertencia en el log si falla. La consulta solo filtraba por campos exactos, mostraba
+el código de las acciones sin nombre y no había forma de sacar un rango de registros.
+
+**Servidor** (`audit_view.py` nuevo, `routers/audit.py`; sin migración).
+
+- `GET /api/audit/integrity`: en SQLite busca los disparadores de `audit_log`; en PostgreSQL consulta
+  `has_table_privilege(current_user, 'audit_log', 'UPDATE' | 'DELETE')`. Devuelve `protected`, `engine`, `detail`,
+  `total` y `first_at`.
+- `GET /api/audit` suma `q` (usuario, acción, entidad, id, ruta y los JSON de valores), `request_id` e `ip`. Cada
+  registro trae `action_label` y `entity_label`.
+- `GET /api/audit/summary` (mismos filtros), `GET /api/audit/catalog` (acciones y entidades con nombre y cantidad) y
+  `GET /api/audit/export` (CSV, hasta 10.000 filas; registra `audit:export` con el filtro).
+- `ACTION_LABELS` y `ENTITY_LABELS` viven en `audit_view.py`; las de negocio se toman de `activity_service`.
+- `/actions` y `/entities` se conservan.
+
+**Interfaz** (`pages/Audit.jsx` reescrita, `pages/audit.css`): aviso de integridad, indicadores, búsqueda, rangos
+rápidos, nombres de acciones, «Ver toda la operación», filtros en la dirección (`entidad`, `id`, `accion`, `usuario`,
+`desde`, `hasta`, `peticion`, `q`), descarga y tamaño de página. Las fechas usan `fmtDateTime`. Traducciones en
+`pages.Audit.js` y `server.audit.js` (nuevo).
+
+**Pruebas.** `tests/test_auditoria_robusta.py` (6) y `e2e/auditoria_robusta.spec.js` (1).
+
+**Pendientes.**
+
+- `summary` y la búsqueda `q` recorren la tabla completa del filtro: con cientos de miles de registros conviene acotar
+  por fechas o agregar índices.
+- En PostgreSQL, si la aplicación se conecta con el dueño de la tabla, `REVOKE` puede no bastar: la pantalla lo
+  mostrará en amarillo y habría que usar un rol aparte para la aplicación.
+
+## Asistente reinventado: contexto elegido, memoria del equipo y referencias (27-11-2026, versión 7.20.0)
+
+**Por qué.** El asistente respondía con lo que encontrara por palabras clave en señales y fuentes: no se le podía
+decir «lee esta señal y este informe», la respuesta no decía con qué registros se armó y nada de lo que el equipo
+validaba volvía a servir en otra conversación.
+
+**Datos** (migración `0013_assistant_memory`).
+
+- Tabla `assistant_knowledge`: memoria del asistente (`kind` respuesta o dato, `question`, `refs`, `restricted`,
+  `status` activa o archivada, `uses`, `last_used_at`, origen en `session_id` y `message_id`).
+- `chat_sessions.context_refs`, `chat_messages.refs` y `chat_messages.feedback`.
+
+**Servidor** (`assistant_service.py` nuevo, `routers/chat.py`).
+
+- `GET /api/chat/context/search`: registros que se pueden adjuntar (señal, tecnología, fuente, informe, expediente,
+  nota, boletín). `ChatSendIn.context` y `PUT /api/chat/sessions/{id}/context` fijan hasta 12 en la conversación;
+  `context: null` conserva los que había.
+- `_answer` arma el contexto en tres partes: adjuntos (`context_for_refs`, contenido completo con presupuesto de
+  9.000 caracteres), memoria (`memory_retrieve`, coincidencia de palabras, hasta 4 entradas) y lo encontrado por
+  palabras clave (menos registros cuando hay adjuntos). Guarda en `refs` de la respuesta cada registro con su origen
+  (`elegido`, `memoria`, `encontrado`) y suma un uso a cada entrada de memoria usada.
+- `POST /api/chat/messages/{id}/feedback` (útil, no útil o sin marca) y `POST /api/chat/messages/{id}/remember`.
+- `GET|POST /api/chat/memory` y `PUT|DELETE /api/chat/memory/{id}`. Escribir exige `note:write`; editar, archivar o
+  eliminar, ser el autor o superadministrador. Queda en la bitácora (`assistant:remember`, `assistant:teach`,
+  `assistant:memory_edit`, `assistant:forget`).
+- **Reserva.** Sin `analytics:restricted`, un expediente se entrega sin `PUBLIC_HIDDEN_FIELDS` ni sus
+  `confidential_fields`. Una entrada de memoria guardada por quien sí tiene el permiso, a partir de un expediente o de
+  una conversación del grafo, queda `restricted` y solo la recuperan y la listan quienes tienen el permiso.
+- Con adjuntos, el título de la conversación nueva es el del primer adjunto («… y N más»).
+
+**Interfaz** (`pages/Chat.jsx`, `pages/chat.css`): pestañas Conversaciones y Memoria, `ContextPicker`, acciones
+rápidas, `AnswerRefs`, valoración, guardar en la memoria, pasar a nota (usa `POST /api/notes`), `MemoryPanel` y
+`/chat?adjuntar=tipo:id,…`. Enlaces «Preguntar al asistente» en `FindingDetailModal` y en el detalle de
+`Recommendations`. Traducciones en `pages.Chat.js` y `server.chat.js`.
+
+**Pruebas.** `tests/test_asistente_reinventado.py` (7) y `e2e/asistente_reinventado.spec.js` (2).
+
+**Pendientes y límites.**
+
+- La memoria se recupera por coincidencia de palabras, no por significado: una entrada escrita con otras palabras
+  puede no aparecer. `intelligence.Index` (TF-IDF) serviría para mejorarla.
+- La memoria no entrena ni ajusta el modelo de IA ni el clasificador de señales.
+- La valoración 👎 se guarda pero todavía no cambia nada: falta un informe de respuestas no útiles.
+- Faltan enlaces «Preguntar al asistente» en tecnologías, fuentes, expedientes y boletines.
+- El chat del grafo del tablero no usa adjuntos ni muestra las referencias nuevas.
