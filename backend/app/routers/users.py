@@ -10,9 +10,10 @@ CRUD completo con salvaguardas de gobierno:
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import audit, rbac
@@ -66,7 +67,23 @@ def _guard_last_superadmin(db: Session, user: User, *, new_role: str | None, new
         )
 
 
-def _apply_changes(db: Session, admin: User, user: User, *, role: str | None, is_active: bool | None) -> None:
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
+def _actions_30d(db: Session) -> dict[int, int]:
+    """Acciones registradas por cada persona en los últimos 30 días (sin contar accesos)."""
+    since = datetime.now(timezone.utc) - timedelta(days=30)
+    rows = (
+        db.query(AuditLog.user_id, func.count(AuditLog.id))
+        .filter(AuditLog.user_id.isnot(None), AuditLog.occurred_at >= since, AuditLog.entity_type != "auth")
+        .group_by(AuditLog.user_id)
+        .all()
+    )
+    return {int(uid): int(n) for uid, n in rows}
+
+
+def _apply_changes(db: Session, admin: User, user: User, *, role: str | None, is_active: bool | None, reason: str = "") -> None:
     if user.id == admin.id and role is not None and role != rbac.SUPERADMIN:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -75,10 +92,27 @@ def _apply_changes(db: Session, admin: User, user: User, *, role: str | None, is
     if user.id == admin.id and is_active is False:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No puede desactivarse a sí mismo.")
     _guard_last_superadmin(db, user, new_role=role, new_active=is_active)
-    if role is not None:
+    reason = (reason or "").strip()[:500]
+    extra = {"reason": reason} if reason else {}
+    if role is not None and role != user.role:
+        audit.record_action(
+            db,
+            entity_type="users",
+            entity_id=str(user.id),
+            action="users:role_change",
+            old_value={"role": user.role},
+            new_value={"role": role, "email": user.email, "by": admin.email, **extra},
+        )
         user.role = role
     if is_active is not None and is_active != user.is_active:
         user.is_active = is_active
+        audit.record_action(
+            db,
+            entity_type="users",
+            entity_id=str(user.id),
+            action="users:activate" if is_active else "users:deactivate",
+            new_value={"email": user.email, "by": admin.email, **extra},
+        )
         if not is_active:
             # La sesion abierta muere en la siguiente peticion.
             user.token_version = int(user.token_version or 0) + 1
@@ -87,7 +121,13 @@ def _apply_changes(db: Session, admin: User, user: User, *, role: str | None, is
 @router.get("", response_model=list[UserOut])
 def list_users(db: Session = Depends(get_db), admin: User = Depends(require_permission(P_USER_MANAGE))):
     users = db.query(User).order_by(User.created_at.desc()).all()
-    return [user_out(u) for u in users]
+    counts = _actions_30d(db)
+    out = []
+    for u in users:
+        item = user_out(u)
+        item.actions_30d = counts.get(u.id, 0)
+        out.append(item)
+    return out
 
 
 @router.get("/roles", response_model=list[RoleOption])
@@ -144,6 +184,14 @@ def create_user(
         must_change_password=True,
     )
     db.add(user)
+    db.flush()
+    audit.record_action(
+        db,
+        entity_type="users",
+        entity_id=str(user.id),
+        action="users:create",
+        new_value={"email": user.email, "role": user.role, "by": admin.email},
+    )
     db.commit()
     db.refresh(user)
     return UserCredentialOut(
@@ -155,6 +203,45 @@ def create_user(
             if generated
             else "Cuenta creada con la contraseña indicada; deberá cambiarse en el primer ingreso."
         ),
+    )
+
+
+@router.get("/export")
+def export_users(db: Session = Depends(get_db), admin: User = Depends(require_permission(P_USER_MANAGE))):
+    """Listado de cuentas en CSV. Queda en la bitácora. No incluye contraseñas."""
+    import csv
+    import io
+
+    users = db.query(User).order_by(User.name.asc(), User.email.asc()).all()
+    counts = _actions_30d(db)
+    now = datetime.now(timezone.utc)
+
+    def safe(value) -> str:
+        text = "" if value is None else str(value)
+        return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+
+    def when(value) -> str:
+        return value.isoformat() if value else ""
+
+    buf = io.StringIO()
+    writer = csv.writer(buf, delimiter=";", lineterminator="\n")
+    writer.writerow([
+        "Nombre", "Correo", "Perfil", "Estado", "Bloqueada", "Contraseña temporal pendiente", "Tiene contraseña",
+        "Último acceso", "Acciones en 30 días", "Creada",
+    ])
+    for u in users:
+        locked = u.locked_until is not None and _aware(u.locked_until) > now
+        writer.writerow([
+            safe(u.name), safe(u.email), rbac.role_label(rbac.real_role(u)), "Activa" if u.is_active else "Inactiva",
+            "Sí" if locked else "No", "Sí" if u.must_change_password else "No", "Sí" if u.password_hash else "No",
+            when(u.last_login), counts.get(u.id, 0), when(u.created_at),
+        ])
+    audit.record_action(db, entity_type="users", entity_id="listado", action="users:export", new_value={"rows": len(users)})
+    db.commit()
+    return Response(
+        content="\ufeff" + buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="usuarios_y_perfiles.csv"'},
     )
 
 
@@ -171,11 +258,20 @@ def update_user(
     admin: User = Depends(require_permission(P_USER_MANAGE)),
 ):
     user = _get(db, user_id)
-    _apply_changes(db, admin, user, role=payload.role, is_active=payload.is_active)
+    _apply_changes(db, admin, user, role=payload.role, is_active=payload.is_active, reason=payload.reason)
     if payload.name is not None:
         name = payload.name.strip()
         if not name:
             raise HTTPException(status_code=422, detail="El nombre no puede quedar vacío.")
+        if name != (user.name or ""):
+            audit.record_action(
+                db,
+                entity_type="users",
+                entity_id=str(user.id),
+                action="users:rename",
+                old_value={"name": user.name},
+                new_value={"name": name, "by": admin.email},
+            )
         user.name = name
     db.commit()
     db.refresh(user)
@@ -204,7 +300,7 @@ def update_active(
     admin: User = Depends(require_permission(P_USER_MANAGE)),
 ):
     user = _get(db, user_id)
-    _apply_changes(db, admin, user, role=None, is_active=payload.is_active)
+    _apply_changes(db, admin, user, role=None, is_active=payload.is_active, reason=payload.reason)
     db.commit()
     db.refresh(user)
     return user_out(user)
@@ -293,3 +389,94 @@ def delete_user(
     db.delete(user)
     db.commit()
     return Response(status_code=204)
+
+
+# --------------------------------------------------------------------------- #
+#  Historia de la cuenta, actividad, cierre de sesiones y exporte
+# --------------------------------------------------------------------------- #
+HISTORY_LABELS = {
+    "users:create": "Cuenta creada",
+    "users:role_change": "Cambio de perfil",
+    "users:deactivate": "Cuenta desactivada",
+    "users:activate": "Cuenta activada",
+    "users:rename": "Cambio de nombre",
+    "users:logout": "Sesiones cerradas por un administrador",
+    "auth:password_reset": "Contraseña restablecida por un administrador",
+    "auth:password_changed": "La persona cambió su contraseña",
+    "auth:unlocked": "Cuenta desbloqueada",
+    "auth:locked": "Cuenta bloqueada por intentos fallidos",
+}
+
+
+def _history(db: Session, user: User) -> list[dict]:
+    """Lo que le pasó a la cuenta, del evento más reciente al más antiguo."""
+    rows = (
+        db.query(AuditLog)
+        .filter(
+            AuditLog.entity_type == "users",
+            AuditLog.entity_id == str(user.id),
+            AuditLog.action.in_(tuple(HISTORY_LABELS)),
+        )
+        .order_by(AuditLog.occurred_at.desc(), AuditLog.id.desc())
+        .limit(60)
+        .all()
+    )
+    out = []
+    for ev in rows:
+        new = ev.new_value if isinstance(ev.new_value, dict) else {}
+        old = ev.old_value if isinstance(ev.old_value, dict) else {}
+        detail = ""
+        if ev.action == "users:role_change":
+            detail = f"{rbac.role_label(old.get('role') or '')} → {rbac.role_label(new.get('role') or '')}"
+        elif ev.action == "users:create":
+            detail = f"Perfil inicial: {rbac.role_label(new.get('role') or '')}"
+        elif ev.action == "users:rename":
+            detail = f"{old.get('name') or '-'} → {new.get('name') or '-'}"
+        if new.get("reason"):
+            detail = f"{detail} · Motivo: {new['reason']}" if detail else f"Motivo: {new['reason']}"
+        out.append(
+            {
+                "kind": ev.action.split(":", 1)[1],
+                "label": HISTORY_LABELS[ev.action],
+                "detail": detail,
+                "at": ev.occurred_at.isoformat() if ev.occurred_at else "",
+                "by": new.get("by") or ev.user_email or "",
+            }
+        )
+    return out
+
+
+@router.get("/{user_id}/overview")
+def user_overview(user_id: int, db: Session = Depends(get_db), admin: User = Depends(require_permission(P_USER_MANAGE))):
+    """Historia de la cuenta y lo último que hizo la persona, para decidir con contexto."""
+    from .. import activity_service
+
+    user = _get(db, user_id)
+    since = datetime.now(timezone.utc) - timedelta(days=30)
+    failed = (
+        db.query(func.count(AuditLog.id))
+        .filter(AuditLog.entity_type == "auth", AuditLog.action == "auth:login_failed", AuditLog.occurred_at >= since)
+        .filter(func.lower(AuditLog.user_email) == (user.email or "").lower())
+        .scalar()
+        or 0
+    )
+    return {
+        "user": user_out(user),
+        "history": _history(db, user),
+        "recent": activity_service.recent(db, user, limit=10),
+        "actions_30d": _actions_30d(db).get(user.id, 0),
+        "failed_logins_30d": int(failed),
+    }
+
+
+@router.post("/{user_id}/logout", response_model=UserOut)
+def close_sessions(user_id: int, db: Session = Depends(get_db), admin: User = Depends(require_permission(P_USER_MANAGE))):
+    """Cierra las sesiones abiertas de la persona sin tocar su contraseña."""
+    user = _get(db, user_id)
+    if user.id == admin.id:
+        raise HTTPException(status_code=400, detail="Para cerrar su propia sesión use «Cerrar sesión» en el menú.")
+    user.token_version = int(user.token_version or 0) + 1
+    audit.record_action(db, entity_type="users", entity_id=str(user.id), action="users:logout", new_value={"email": user.email, "by": admin.email})
+    db.commit()
+    db.refresh(user)
+    return user_out(user)

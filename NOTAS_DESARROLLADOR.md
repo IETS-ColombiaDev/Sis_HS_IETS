@@ -1537,3 +1537,33 @@ rápidas, `AnswerRefs`, valoración, guardar en la memoria, pasar a nota (usa `P
 - La valoración 👎 se guarda pero todavía no cambia nada: falta un informe de respuestas no útiles.
 - Faltan enlaces «Preguntar al asistente» en tecnologías, fuentes, expedientes y boletines.
 - El chat del grafo del tablero no usa adjuntos ni muestra las referencias nuevas.
+
+## Usuarios robustos: historia de la cuenta, cuentas sin uso y cierre de sesiones (28-11-2026, versión 7.21.0)
+
+**Por qué.** Los cambios de perfil y de estado solo quedaban como una edición genérica en la bitácora, sin motivo ni
+forma de verlos por cuenta. No había manera de saber qué cuentas activas llevaban meses sin usarse ni de cerrar la
+sesión de alguien sin restablecerle la contraseña.
+
+**Servidor** (`routers/users.py`; sin migración).
+
+- Eventos propios en la bitácora: `users:create`, `users:role_change` (perfil anterior y nuevo), `users:activate`,
+  `users:deactivate`, `users:rename`, `users:logout` y `users:export`. `UserUpdate` y `UserActiveUpdate` aceptan
+  `reason`, que viaja en el evento. Solo se registra cuando el valor cambia de verdad.
+- `GET /api/users/{id}/overview`: cuenta, historia (`HISTORY_LABELS`), últimas acciones (`activity_service.recent`),
+  acciones en 30 días e intentos fallidos en 30 días (por correo, sin distinguir mayúsculas).
+- `POST /api/users/{id}/logout`: sube `token_version`; no se aplica a la cuenta propia.
+- `GET /api/users/export` (declarado antes de `/{user_id}`): CSV sin contraseñas.
+- `UserOut.actions_30d` en el listado (una consulta agrupada; no cuenta los eventos `auth`).
+- Cambiar el perfil no cierra la sesión: el perfil se lee de la base en cada petición.
+
+**Interfaz** (`pages/Users.jsx`, `pages/users.css`): `UserDetailModal`, motivo al desactivar y al cambiar de perfil,
+indicador y etiqueta de cuentas sin uso (`isDormant`, 90 días), cuentas por perfil, orden y descarga. `i18n` exporta
+`parseDate` (fecha del servidor sin zona = UTC) y la pantalla lo usa para el bloqueo y el último acceso. Traducciones
+en `pages.Users.js` y `server.users.js` (nuevo).
+
+**Pruebas.** `tests/test_usuarios_robustos.py` (5) y `e2e/usuarios_robustos.spec.js` (1).
+
+**Pendientes.**
+
+- Las cuentas sin uso solo se señalan: no hay desactivación automática ni aviso al administrador.
+- `Chat.jsx` y `Alerts.jsx` tienen su propia copia del lector de fechas; conviene pasarlas a `parseDate`.
