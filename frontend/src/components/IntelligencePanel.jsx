@@ -15,6 +15,119 @@ import { t, tr, ts, intlLocale } from "../i18n";
 const pct = (v) => (v === null || v === undefined ? "-" : `${Math.round(v * 100)} %`);
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString(intlLocale()) : t("nunca"));
 
+// Por qué el sistema recomienda (o no) calibrar: cada motivo llega con su código y sus cifras.
+function healthReason(r) {
+  switch (r.code) {
+    case "deriva":
+      return t("El equipo confirmó {pct} % de las últimas {n} sugerencias; la calibración esperaba {esperado} %.", { pct: r.accepted_pct, n: r.decided, esperado: r.expected_pct });
+    case "nuevas":
+      return t("Hay {n} clasificaciones nuevas desde la última calibración (se repite cada {cada}).", { n: r.n, cada: r.every });
+    case "antigua":
+      return t("La última calibración tiene {dias} días y hay {n} clasificaciones nuevas.", { dias: r.days, n: r.n });
+    case "nunca":
+      return t("Ya hay {n} señales clasificadas y el modelo nunca se ha calibrado.", { n: r.labeled });
+    case "variedad":
+      return t("La última vez casi todo estaba en un solo clúster; ya hay clasificaciones nuevas para intentarlo otra vez.");
+    case "un_cluster":
+      return t("Casi todas las señales clasificadas están en un solo clúster: la calibración necesita ejemplos de al menos dos.");
+    case "faltan":
+      return t("Faltan {n} señales clasificadas para poder calibrar (hay {hay}).", { n: r.n, hay: r.labeled });
+    case "apagado":
+      return t("Las sugerencias aprendidas están apagadas: no hay nada que calibrar.");
+    default:
+      return t("Calibrado y al día: {n} clasificaciones nuevas desde la última vez, hace {dias} día(s).", { n: r.n, dias: r.days });
+  }
+}
+
+const HEALTH = {
+  ok: { tone: "ok", label: t("Al día") },
+  recomendada: { tone: "warning", label: t("Conviene calibrar") },
+  urgente: { tone: "danger", label: t("Calibrar cuanto antes") },
+  sin_datos: { tone: "viewer", label: t("Aún no se puede calibrar") },
+  apagado: { tone: "viewer", label: t("Apagado") },
+};
+const TRIGGER = { manual: t("A mano"), automatica: t("Automática"), deriva: t("Automática, por deriva") };
+
+function CalibrationHealth({ health, canManage, onCalibrate, busy }) {
+  if (!health) return null;
+  const meta = HEALTH[health.level] || HEALTH.ok;
+  return (
+    <div className={`intel-health is-${health.level}`} data-testid="intel-health" data-level={health.level}>
+      <div className="intel-health-head">
+        <Badge tone={meta.tone}>{meta.label}</Badge>
+        <strong>{t("El sistema revisa solo si el modelo necesita calibrarse")}</strong>
+      </div>
+      <ul>
+        {(health.reasons || []).map((r) => (
+          <li key={r.code}>{healthReason(r)}</li>
+        ))}
+      </ul>
+      <p className="intel-health-note">
+        {health.recommend
+          ? health.auto
+            ? t("La calibración automática está encendida: se hará sola en la próxima revisión. También puede lanzarla ahora.")
+            : t("La calibración automática está apagada: láncela con «Calibrar ahora».")
+          : health.auto && health.until_auto != null
+            ? t("Se calibrará sola cuando lleguen {n} clasificaciones más, o antes si el equipo empieza a confirmar menos sugerencias.", { n: health.until_auto })
+            : health.auto
+              ? t("Cuando haya datos suficientes se calibrará sola.")
+              : t("La calibración automática está apagada.")}
+      </p>
+      {health.recommend && canManage && (
+        <Button size="sm" onClick={onCalibrate} loading={busy} data-testid="intel-health-calibrate">
+          {t("Calibrar ahora")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function CalibrationHistory({ history }) {
+  if (!history?.length) return null;
+  return (
+    <>
+      <h4 className="source-section-title">{t("Historial de calibraciones")}</h4>
+      <div style={{ overflowX: "auto" }}>
+        <table className="data-table" style={{ width: "100%", fontSize: 13 }} data-testid="intel-history">
+          <thead>
+            <tr>
+              <th style={{ textAlign: "left" }}>{t("Fecha")}</th>
+              <th style={{ textAlign: "left" }}>{t("Origen")}</th>
+              <th>{t("Señales")}</th>
+              <th>{t("Acierto combinado")}</th>
+              <th>{t("Cambio")}</th>
+              <th style={{ textAlign: "left" }}>{t("Resultado")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {history.map((h) => {
+              const delta = h.delta_combined;
+              return (
+                <tr key={h.at}>
+                  <td>{fmt(h.at)}</td>
+                  <td>
+                    {TRIGGER[h.trigger] || h.trigger}
+                    <div style={{ fontSize: 12, color: "#64748b", overflowWrap: "anywhere" }}>{ts(h.actor)}</div>
+                  </td>
+                  <td style={{ textAlign: "center" }}>{h.labeled}</td>
+                  <td style={{ textAlign: "center" }}>{pct(h.combined_cluster_accuracy)}</td>
+                  <td style={{ textAlign: "center", color: delta > 0 ? "#047857" : delta < 0 ? "#b91c1c" : "#64748b" }}>
+                    {delta == null ? "-" : `${delta > 0 ? "+" : ""}${Math.round(delta * 100)} ${t("pts")}`}
+                  </td>
+                  <td>{h.held ? t("No aplicada: empeoraba") : h.applied ? t("Aplicada") : t("Solo medida")}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p style={{ fontSize: 12, color: "#64748b" }}>
+        {t("Una calibración automática que baja el acierto no se aplica: se conservan los parámetros anteriores.")}
+      </p>
+    </>
+  );
+}
+
 const AI_MODE = {
   nunca: t("Nunca: solo reglas y aprendizaje"),
   desacuerdo: t("Solo si hay duda (reglas y aprendizaje no coinciden o la confianza es baja)"),
@@ -292,6 +405,7 @@ export default function IntelligencePanel({ toast }) {
         <p style={{ fontSize: 13, color: "#475569", marginTop: 0 }}>
           {t("Predice cada señal ya clasificada sin mirarla (validación dejando una fuera) y compara con lo que decidió el equipo. Elige el número de señales parecidas con mejor acierto y la menor confianza que cumple la precisión objetivo.")}
         </p>
+        <CalibrationHealth health={data.health} canManage={canManage} onCalibrate={calibrate} busy={busy === "calibrate"} />
         {!cal.status && <p style={{ fontSize: 13, color: "#64748b" }}>{t("Todavía no se ha calibrado. Hacen falta {n} señales clasificadas.", { n: kb.min_to_calibrate })}</p>}
         {cal.status && (
           <>
@@ -324,6 +438,9 @@ export default function IntelligencePanel({ toast }) {
                     ? t("Confianza mínima: {conf}, que cubre {cob} de las señales.", { conf: pct(cal.min_confidence), cob: pct(cal.coverage) })
                     : t("Confianza mínima: {conf}.", { conf: pct(cal.min_confidence) })}
                   {cal.applied ? ` ${t("Los parámetros se aplicaron.")}` : ""}
+                  {cal.held
+                    ? ` ${t("No se aplicó: el acierto combinado bajaría de {antes} a {ahora}. Se conservan los parámetros anteriores.", { antes: pct(cal.previous_combined), ahora: pct(cal.combined_cluster_accuracy) })}`
+                    : ""}
                 </p>
                 <table className="data-table" style={{ width: "100%", fontSize: 13 }} data-testid="intel-calibration-bins">
                   <thead>
@@ -343,6 +460,7 @@ export default function IntelligencePanel({ toast }) {
             )}
           </>
         )}
+        <CalibrationHistory history={data.history} />
         <h4 className="source-section-title">{t("Sugerencias confirmadas por el equipo")}</h4>
         {acc.decided > 0 ? (
           <p style={{ fontSize: 13 }} data-testid="intel-acceptance">

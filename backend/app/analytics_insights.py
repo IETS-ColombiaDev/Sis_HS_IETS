@@ -171,6 +171,7 @@ def facts(db: Session, now: datetime | None = None) -> dict:
 
     kb = intelligence.stats(db)
     calibration = intelligence.load_calibration(db)
+    health = intelligence.calibration_health(db)
     accepted = intelligence.acceptance(db)
     return {
         "date": now.date().isoformat(),
@@ -190,6 +191,9 @@ def facts(db: Session, now: datetime | None = None) -> dict:
         "kb_documents": kb["documents"], "kb_classified": kb["classified"], "kb_discarded": kb["discarded"],
         "kb_historical": kb["historical"], "kb_later": kb["later"],
         "calibration_status": calibration.get("status") or "sin_calibrar",
+        "calibration_level": health["level"], "calibration_recommended": health["recommend"],
+        "calibration_reason": intelligence.health_summary(health), "calibration_new": health["new_labeled"],
+        "calibration_auto": health["auto"],
         "calibration_accuracy": _pct(calibration.get("combined_cluster_accuracy") or 0, 1) if calibration.get("status") == "ok" else None,
         "suggestions_decided": accepted["decided"],
         "suggestions_accepted": _pct(accepted["cluster_accepted"], accepted["decided"]) if accepted["decided"] else None,
@@ -284,6 +288,11 @@ def framework(f: dict) -> list[dict]:
         actions.append(_item("Calibrar el clasificador", f["kb_classified"],
                              "Señales clasificadas en la base de conocimiento. Con 20 o más, calibre en Configuración › Inteligencia.",
                              "info", "/configuracion?tab=inteligencia"))
+    elif f.get("calibration_recommended"):
+        actions.append(_item("Recalibrar el modelo analítico", f.get("calibration_new", 0),
+                             "Clasificaciones nuevas desde la última calibración. Hay motivos para repetirla: véalos y calibre en "
+                             "Configuración › Inteligencia.",
+                             "warn" if f.get("calibration_level") == "urgente" else "info", "/configuracion?tab=inteligencia"))
     elif f["suggestions_accepted"] is not None and f["suggestions_decided"] >= 10 and f["suggestions_accepted"] < 60:
         actions.append(_item("Recalibrar el clasificador", f"{f['suggestions_accepted']} %",
                              "El equipo confirma pocas sugerencias: recalibre o ajuste las palabras clave de los clústeres.",

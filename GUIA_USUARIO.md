@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.25.0 · actualizada el 28 de noviembre de 2026 (asistente que explica conceptos y cálculos con los parámetros vigentes, responde con las cifras de hoy, sugiere fuentes y propone qué preguntar) |
+| **Versión del sistema** | 7.26.0 · actualizada el 28 de noviembre de 2026 (modelo analítico que avisa cuándo conviene calibrar, se calibra solo, no aplica una calibración que empeora y guarda el historial) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1018,6 +1018,14 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
 
 ---
 
+
+### Modelo analítico que avisa cuándo calibrar y se calibra solo (versión 7.26.0)
+
+- **El sistema revisa solo si el modelo necesita calibrarse** y dice por qué. Recomienda calibrar cuando: nunca se ha calibrado y ya hay datos suficientes; llegaron las clasificaciones nuevas configuradas (25 de fábrica); la última calibración tiene más de 90 días y hay trabajo nuevo; o el equipo está confirmando bastante menos sugerencias de las que la calibración esperaba (deriva). Este último caso es urgente.
+- **Se calibra solo:** con la calibración automática encendida, el sistema la lanza en su siguiente revisión por cualquiera de esos motivos. Antes solo lo hacía por cantidad de clasificaciones nuevas.
+- **No se empeora solo:** si una calibración automática baja el acierto frente a la anterior, no se aplica y se conservan los parámetros. Una calibración lanzada a mano siempre se aplica.
+- **Historial de calibraciones:** fecha, quién o qué la lanzó (a mano, automática, por deriva), cuántas señales usó, el acierto combinado, cuánto cambió y si se aplicó.
+- **Dónde lo ve:** en Configuración › Inteligencia (estado, motivos, botón e historial); en la Bandeja de trabajo del superadministrador aparece la tarjeta «Modelo analítico por calibrar» solo cuando hay motivo; en Analítica, como acción recomendada; y el asistente lo dice cuando viene al caso o si se le pregunta «¿Conviene calibrar el modelo analítico ahora?».
 
 ### Asistente que conoce el sistema: conceptos, cifras de hoy, fuentes y preguntas sugeridas (versión 7.25.0)
 

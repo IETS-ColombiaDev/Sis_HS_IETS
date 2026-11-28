@@ -31,6 +31,8 @@ def _status(db: Session) -> dict:
         "ai_model": ai_service.current_model() if intelligence.ai_available() else "",
         "knowledge": intelligence.stats(db),
         "calibration": intelligence.load_calibration(db),
+        "health": intelligence.calibration_health(db),
+        "history": intelligence.calibration_history(db),
         "acceptance": intelligence.acceptance(db),
         "model_card": intelligence.model_card(db),
         "trace": intelligence.suggestion_trace(db),
@@ -108,6 +110,20 @@ def calibrate(
 ):
     result = intelligence.calibrate(db, apply=apply, actor=user.email)
     return {"result": result, **_status(db)}
+
+
+@router.get("/health")
+def health(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Si conviene calibrar el modelo ahora y por qué. Lo ve cualquier perfil."""
+    intelligence.safe_sync(db)
+    data = intelligence.calibration_health(db)
+    return {**data, "summary": intelligence.health_summary(data)}
+
+
+@router.get("/calibration/history")
+def calibration_history(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Calibraciones anteriores con su resultado, la más reciente primero."""
+    return intelligence.calibration_history(db)
 
 
 @router.get("/knowledge")
