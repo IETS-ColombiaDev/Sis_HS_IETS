@@ -35,4 +35,8 @@ export default {
   "Ej.: ¿cómo paso señales al ciclo?": "E.g. how do I move signals into the cycle?",
   "Pregunta para el asistente de navegación": "Question for the navigation assistant",
   "Enviar pregunta": "Send question",
+
+  // Asistente que conoce el sistema (7.25.0)
+  "¿Quiere saber qué es algo o cómo se calcula (cribado, priorización, horizonte, modelo analítico)?": "Want to know what something is or how it is calculated (screening, prioritisation, horizon, analytical model)?",
+  "Pregúntele al Asistente IA →": "Ask the AI Assistant →",
 };

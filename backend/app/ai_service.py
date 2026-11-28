@@ -374,13 +374,18 @@ Se concreto y evita afirmaciones no sustentadas. Termina con una linea: "IMPACTO
     return text, model
 
 
-def chat_answer(question: str, context: str, history: list[dict], language: str | None = None) -> tuple[str, str]:
+def chat_answer(
+    question: str, context: str, history: list[dict], language: str | None = None, fallback: str = ""
+) -> tuple[str, str]:
+    """Respuesta del asistente. `fallback` es lo que se muestra si el modelo de IA no responde."""
     hist_txt = ""
     for h in history[-6:]:
         role = "Usuario" if h.get("role") == "user" else "Asistente"
         hist_txt += f"{role}: {h.get('content', '')}\n"
 
-    prompt = f"""Contexto disponible del sistema de escaneo de horizonte del IETS (fuentes y hallazgos):
+    prompt = f"""Contexto disponible del sistema de escaneo de horizonte del IETS. Puede traer: como funciona el
+sistema (conceptos y calculos con los parametros vigentes), el estado actual (cifras de hoy), fuentes sugeridas,
+memoria del equipo, elementos adjuntos y senales y fuentes encontradas:
 ---
 {context if context.strip() else 'No hay contexto especifico recuperado para esta consulta.'}
 ---
@@ -393,10 +398,15 @@ Pregunta del usuario: {question}
 Responde en {'ingles' if language_rule(language) else 'espanol'}, basandote principalmente en el contexto proporcionado. Si el contexto no
 alcanza, indicalo y ofrece orientacion general de ETS/escaneo de horizonte. Cita las fuentes por
 su titulo cuando corresponda. Se claro y conciso.
+Reglas: (1) si preguntan que es algo del sistema o como se calcula, explicalo con los numeros exactos del
+contexto y di en que pantalla se hace; no inventes formulas ni umbrales. (2) Si preguntan por cifras o por el
+estado, usa solo las del contexto. (3) Si el contexto trae fuentes sugeridas y ayudan a la pregunta, recomiendalas
+diciendo por que. (4) Si el modelo analitico esta sin calibrar o el equipo acepta pocas sugerencias, sugierelo
+cuando venga al caso. (5) Termina, si aporta, con el siguiente paso concreto dentro del sistema.
 {language_rule(language)}"""
     text, model = generate(prompt, system=_localized(SYSTEM_ANALYST, language), temperature=0.5, language=language)
     if not text or text.startswith("[Error"):
-        text = _fallback_chat(question, context)
+        text = fallback or _fallback_chat(question, context)
         model = model or "fallback (sin IA)"
     return text, model
 

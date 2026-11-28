@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.24.0 · actualizada el 28 de noviembre de 2026 (modelo de IA nombrado según el proveedor elegido, respuestas sin texto en chino, errores del proveedor en lenguaje claro y banderas en el idioma) |
+| **Versión del sistema** | 7.25.0 · actualizada el 28 de noviembre de 2026 (asistente que explica conceptos y cálculos con los parámetros vigentes, responde con las cifras de hoy, sugiere fuentes y propone qué preguntar) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1018,6 +1018,19 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
 
 ---
 
+
+### Asistente que conoce el sistema: conceptos, cifras de hoy, fuentes y preguntas sugeridas (versión 7.25.0)
+
+- **Explica cualquier parte del sistema:** pregunte qué es algo o cómo se calcula (cribado, priorización P1–P6, horizonte, ciclo, corroboración, novedad e INVIMA, evaluación, fuentes, modelo analítico, analítica, alertas, diseminación). La explicación usa los parámetros vigentes: si la coordinación cambia un puntaje en Configuración, la respuesta cambia sola.
+- **Responde con las cifras de hoy:** señales capturadas, por clasificar, atraso, fuentes activas, silenciosas y ruidosas, y el estado del modelo analítico. Salen del mismo modelo de Analítica.
+- **Sugiere fuentes:** cuando la pregunta trata de fuentes, propone las del catálogo que están apagadas y tratan el tema, señala las ruidosas y las que más señales útiles entregan.
+- **Dice por dónde empezar:** ante «¿por cuáles empiezo?» lista las señales sin clasificar que reportan más fuentes y llevan más tiempo esperando.
+- **Sugiere qué preguntar:** al abrir el asistente ofrece preguntas según los datos del día y la pantalla desde la que llegó, y una lista de temas. Después de cada respuesta propone cómo seguir.
+- **Muestra de dónde sale la respuesta:** bajo cada respuesta aparecen «Cómo funciona el sistema» (con enlace a la pantalla) y «Fuentes sugeridas», además de lo adjunto, la memoria y lo encontrado.
+- **Funciona sin modelo de IA:** si la IA está apagada, el asistente responde con esas mismas explicaciones y cifras, sin redactar.
+- **Entrada desde cualquier pantalla:** el asistente de navegación (Ctrl+K) invita a preguntar por conceptos y abre el Asistente IA con las preguntas de esa pantalla.
+
+Todo sale en el idioma de la interfaz, también sin modelo de IA.
 
 ### Modelo de IA: nombre según el proveedor, nada en chino y banderas en el idioma (versión 7.24.0)
 

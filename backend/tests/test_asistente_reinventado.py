@@ -15,7 +15,7 @@ def h(monkeypatch):
     harness = Harness(chat)
     harness.seen = []
 
-    def fake(question, context, history, language=None):
+    def fake(question, context, history, language=None, **_extra):
         harness.seen.append(context)
         return f"Respuesta a: {question}", "prueba"
 
