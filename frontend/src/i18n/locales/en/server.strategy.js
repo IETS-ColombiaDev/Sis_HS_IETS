@@ -9,6 +9,10 @@ export default {
   "Montos que no se pudieron interpretar": "Amounts that could not be interpreted",
   "Descarga del recorte": "Selection download",
   "Datamart recalculado": "Datamart recalculated",
+
+  // Páginas públicas robustas (7.23.0)
+  "Sin tipo de tecnología": "No technology type",
+  "Orden no reconocido.": "Unrecognized sort order.",
 };
 
 export const patterns = [

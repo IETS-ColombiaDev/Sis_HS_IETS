@@ -15,4 +15,11 @@ export default {
   "Descargar ficha técnica": "Download technical sheet",
   "Ver versión web": "View web version",
   "Volver al buscador": "Back to search",
+
+  // Páginas públicas robustas (7.23.0)
+  "Copie el enlace de esta ficha:": "Copy the link to this record:",
+  "Contenido de la ficha": "Contents of this record",
+  "Otras fichas del mismo clúster": "Other records in the same cluster",
+  "Cómo citar: Instituto de Evaluación Tecnológica en Salud (IETS). {titulo}. Escaneo de horizonte, {version}{fecha}.": "How to cite: Instituto de Evaluación Tecnológica en Salud (IETS). {titulo}. Horizon scanning, {version}{fecha}.",
+  "Enlace copiado": "Link copied",
 };

@@ -3,27 +3,55 @@ import { Link, useParams } from "react-router-dom";
 import axios from "axios";
 import PublicShell from "../components/PublicShell";
 import Button from "../components/Button";
-import { t, ts } from "../i18n";
+import { t, ts, fmtDate } from "../i18n";
+import "./public.css";
 
 export default function PublicFiche() {
   const { id } = useParams();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     setData(null);
     setError("");
+    setCopied(false);
     axios
       .get(`/api/public/technologies/${id}`)
       .then((r) => setData(r.data))
       .catch((err) => {
         const detail = err?.response?.data?.detail;
-        setError(typeof detail === "string" ? ts(detail) : t("Esta ficha no está disponible en la consulta pública."));
+        if (err?.response?.status === 429) setError(t("Demasiadas consultas desde esta dirección. Intente de nuevo en un minuto."));
+        else setError(typeof detail === "string" ? ts(detail) : t("Esta ficha no está disponible en la consulta pública."));
       });
   }, [id]);
 
+  useEffect(() => {
+    if (data?.title) document.title = `${data.title} · IETS`;
+  }, [data?.title]);
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      window.prompt(t("Copie el enlace de esta ficha:"), window.location.href);
+    }
+  };
+
   const labels = data?.field_labels || {};
   const entries = Object.entries(data?.body || {}).filter(([, value]) => String(value || "").trim());
+  const meta = data
+    ? [
+        [t("Clúster"), ts(data.cluster)],
+        [t("Tipo de tecnología"), ts(data.tech_type)],
+        [t("Fase de desarrollo"), ts(data.phase_label)],
+        [t("Horizonte"), ts(data.ttm_band_label)],
+        [t("Producto"), ts(data.product_level_label) || t("Ficha")],
+        [t("Publicada"), data.published_at ? fmtDate(data.published_at) : ""],
+      ]
+    : [];
 
   return (
     <PublicShell
@@ -35,7 +63,14 @@ export default function PublicFiche() {
           : undefined
       }
     >
-      {error && <p className="public-submit-error">{error}</p>}
+      {error && (
+        <>
+          <p className="public-submit-error" role="alert">{error}</p>
+          <p className="public-submit-foot">
+            <Link to="/expedientes">{t("Volver al buscador")}</Link>
+          </p>
+        </>
+      )}
 
       {data && (
         <article className="iets-dossier is-public">
@@ -52,25 +87,41 @@ export default function PublicFiche() {
             </div>
           </header>
 
-          <div className="public-fiche-meta">
-            <div>
-              <b>{t("Clúster")}</b>
-              <span>{ts(data.cluster) || "-"}</span>
-            </div>
-            <div>
-              <b>{t("Horizonte")}</b>
-              <span>{ts(data.ttm_band_label) || "-"}</span>
-            </div>
-            <div>
-              <b>{t("Producto")}</b>
-              <span>{ts(data.product_level) || t("Ficha")}</span>
-            </div>
+          <div className="public-fiche-meta pb-meta" data-testid="public-fiche-meta">
+            {meta.map(([label, value]) => (
+              <div key={label}>
+                <b>{label}</b>
+                <span>{value || "-"}</span>
+              </div>
+            ))}
           </div>
 
+          {data.indication && (
+            <p className="pb-indication">
+              <b>{t("Indicación")}:</b> {data.indication}
+            </p>
+          )}
+
+          {entries.length > 2 && (
+            <nav className="pb-toc" aria-label={t("Contenido de la ficha")}>
+              <strong>{t("Contenido de la ficha")}</strong>
+              <ol>
+                {entries.map(([key]) => (
+                  <li key={key}>
+                    <a href={`#pb-${key}`}>{ts(labels[key]) || key}</a>
+                  </li>
+                ))}
+                <li>
+                  <a href="#pb-ensayos">{t("Ensayos clínicos asociados")}</a>
+                </li>
+              </ol>
+            </nav>
+          )}
+
           {entries.map(([key, value], index) => (
-            <article key={key} className="iets-dossier-block">
+            <article key={key} id={`pb-${key}`} className="iets-dossier-block">
               <h4>
-                <span className="iets-dossier-num-inline">0{index + 1}</span>
+                <span className="iets-dossier-num-inline">{String(index + 1).padStart(2, "0")}</span>
                 {ts(labels[key]) || key}
               </h4>
               {String(value)
@@ -82,7 +133,7 @@ export default function PublicFiche() {
             </article>
           ))}
 
-          <section className="iets-dossier-block">
+          <section className="iets-dossier-block" id="pb-ensayos">
             <h4>{t("Ensayos clínicos asociados")}</h4>
             {(data.nct_ids || []).length === 0 ? (
               <p>{t("Sin identificadores NCT registrados.")}</p>
@@ -90,7 +141,7 @@ export default function PublicFiche() {
               <ul>
                 {data.nct_ids.map((n) => (
                   <li key={n}>
-                    <a href={`https://clinicaltrials.gov/study/${n}`} target="_blank" rel="noreferrer">
+                    <a href={`https://clinicaltrials.gov/study/${encodeURIComponent(n)}`} target="_blank" rel="noreferrer">
                       {n}
                     </a>
                   </li>
@@ -98,6 +149,28 @@ export default function PublicFiche() {
               </ul>
             )}
           </section>
+
+          {(data.related || []).length > 0 && (
+            <section className="iets-dossier-block" data-testid="public-related">
+              <h4>{t("Otras fichas del mismo clúster")}</h4>
+              <ul className="pb-related">
+                {data.related.map((r) => (
+                  <li key={r.id}>
+                    <Link to={`/expedientes/${r.id}`}>{r.title}</Link>
+                    {r.phase_label ? <span> · {ts(r.phase_label)}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <p className="pb-cite">
+            {t("Cómo citar: Instituto de Evaluación Tecnológica en Salud (IETS). {titulo}. Escaneo de horizonte, {version}{fecha}.", {
+              titulo: data.title,
+              version: data.version_label || "",
+              fecha: data.published_at ? `, ${fmtDate(data.published_at)}` : "",
+            })}
+          </p>
 
           <div className="eval-actions">
             <Button
@@ -111,6 +184,9 @@ export default function PublicFiche() {
               onClick={() => window.open(`/api/public/technologies/${id}/export`, "_blank", "noopener")}
             >
               {t("Ver versión web")}
+            </Button>
+            <Button variant="outline" onClick={copyLink} data-testid="public-copy-link">
+              {copied ? t("Enlace copiado") : t("Copiar enlace")}
             </Button>
             <Link to="/expedientes">{t("Volver al buscador")}</Link>
           </div>

@@ -1857,6 +1857,11 @@ class PublicStatsOut(BaseModel):
     published: int = 0
     cycles: int = 0
     by_cluster: list[dict] = []
+    by_type: list[dict] = []
+    by_phase: list[dict] = []
+    by_year: list[dict] = []
+    last_published_at: datetime | None = None
+    recent: list[dict] = []
 
 
 class PublicFicheListItem(BaseModel):
@@ -1869,25 +1874,24 @@ class PublicFicheListItem(BaseModel):
     product_level: str = ""
     published_at: datetime | None = None
     development_phase: str = ""
+    phase_code: str = ""
+    phase_label: str = ""
     cluster_id: int | None = None
-    tech_type_id: int | None = None
-
-
-class PublicFicheOut(BaseModel):
-    id: int
-    doc_id: int
-    title: str = ""
-    commercial_name: str = ""
-    inn_name: str = ""
-    manufacturer: str = ""
-    nct_ids: list[str] = []
     cluster: str = ""
-    product_level: str = ""
-    published_at: datetime | None = None
+    tech_type_id: int | None = None
+    tech_type: str = ""
+    indication: str = ""
+
+
+class PublicFicheOut(PublicFicheListItem):
+    manufacturer: str = ""
+    product_level_label: str = ""
+    version_label: str = ""
     ttm_band: str = ""
     ttm_band_label: str = ""
     body: dict = {}
     field_labels: dict[str, str] = {}
+    related: list[dict] = []
 
 
 class BulletinOut(BaseModel):
