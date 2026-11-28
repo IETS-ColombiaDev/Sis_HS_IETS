@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.21.0 · actualizada el 28 de noviembre de 2026 (usuarios y perfiles: historia de la cuenta, motivo de los cambios, cuentas sin uso, cierre de sesiones y descarga del listado; antes, 7.20.0, del 27 de noviembre de 2026: asistente IA renovado: adjuntar señales, fuentes, informes y otros registros como contexto, acciones rápidas, memoria del equipo, respuestas útiles y pasar a nota; antes, 7.19.0: bitácora de auditoría: protección verificada, búsqueda de texto, operación completa, nombres de las acciones, enlace directo y descarga registrada; antes, 7.18.0: asistente IA: la pregunta no se pierde si falla, volver a responder, buscar, renombrar, descargar y eliminar conversaciones; antes, 7.17.0: notas del equipo: filtros por autor, mías y fijadas, recorrido de cada nota, aviso de texto sin guardar, vínculo perdido y registro en la bitácora; antes, 7.16.0: bandeja de trabajo: filtros de pendientes, pendientes por fase, avance del ciclo, señales de la semana y «Lo último que hice»; antes, 7.15.0: alertas tempranas: filtros por texto, tipo y clúster, enlace a la tecnología, reglas visibles, marcar sin leer, quitar y exporte; antes, 7.14.0: boletines del ciclo: mensaje del líder, tecnologías priorizadas y ciclo anterior en el contenido, aviso de cifras viejas, anular aprobación, eliminar y recorrido; antes, 7.13.0: ciclos de escaneo: calendario del año, etapas y ventana en cada tarjeta, motivo al devolver, recorrido, vista previa de cierre y arrastre, y exporte; antes, 7.12.0: tablero estratégico: comparación con el ciclo anterior, calidad de los datos del recorte, secciones, hoja de resumen en Excel y registro de descargas; antes, 7.11.0: diseminación: informes en borrador o validados, origen y recorrido de cada informe, vista previa del paquete del ciclo y exporte; antes, 7.10.0: evaluación: expediente por pestañas, observaciones que se resuelven y reabren, cambios entre versiones, aviso de cambios sin guardar y exporte; antes, 7.9.0: priorización: avance por criterio, matriz del ciclo, recorrido, justificación al cambiar una respuesta y exporte; antes, 7.8.0: postulaciones: radicado y consulta pública del estado, motivos de rechazo, reapertura, duplicados, búsqueda, indicadores y exporte; antes, 7.7.0: respaldo por buscadores cuando un sitio y Google Noticias rechazan la lectura, Vigilancia y Catálogo de fuentes reorganizados, Configuración con menú lateral y carga del logo institucional; antes, 7.6.0: interfaz en español, inglés británico e inglés americano con selector de idioma; antes, 7.5.0: entrega final: rutas de acceso a las fuentes, historial de vigilancias con fecha, hora y duración, informe de acceso plegable y ficha de modelos de inteligencia; antes, 7.4.2: búsqueda a fondo: contenido plegado y tablas, vigilancia que no se queda, enlaces verificados y botones de dirección en Clasificar; prompt de captura reforzado tras la prueba real con IA) |
+| **Versión del sistema** | 7.22.0 · actualizada el 28 de noviembre de 2026 (portal del revisor externo: respuestas del equipo, corregir y retirar observaciones, declinar y cambios posteriores a la revisión) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1018,6 +1018,21 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
 
 ---
 
+
+### Portal del revisor externo: respuestas del equipo, corregir, declinar y cambios posteriores (versión 7.22.0)
+
+El revisor externo entra con su enlace personal, sin cuenta. Esto es lo que encuentra ahora:
+
+- **Pasos a la vista:** declaración, lectura y observaciones, veredicto. La cabecera muestra el nivel del documento, su estado, la versión que está leyendo y cuántos días le quedan al enlace.
+- **Índice de secciones** a la izquierda, con el número de observaciones que dejó en cada una. El botón «Observar esta sección» abre el formulario con la sección ya elegida.
+- **Mis observaciones:** cada una dice si está «Pendiente de respuesta» o «Respondida por el equipo», y muestra la respuesta. Mientras siga pendiente, el revisor puede corregirla o retirarla.
+- **Privacidad:** el revisor solo ve sus propias observaciones. No ve las de otros revisores ni las notas internas, y nunca el correo de quien le respondió.
+- **Devolver con observaciones** exige al menos una observación o la nota para el comité.
+- **Cambios posteriores:** si el equipo cambia el documento después de la revisión, el portal avisa qué secciones cambiaron y las marca.
+- **Declinar:** «No puedo hacer esta revisión» permite avisar, con motivo opcional. El enlace deja de dar acceso al documento y esa invitación ya no cuenta como revisor externo.
+- **Borradores:** lo que el revisor escribe y no ha enviado se guarda en su navegador. También puede imprimir el documento o guardarlo en PDF.
+
+En **Evaluación → Revisión**, cada invitación externa pendiente dice si la persona ya abrió el enlace y cuándo. Si declinó, muestra la fecha y el motivo.
 
 ### Usuarios y perfiles: historia de la cuenta, cuentas sin uso y cierre de sesiones (versión 7.21.0)
 

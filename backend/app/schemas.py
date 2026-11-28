@@ -1655,6 +1655,9 @@ class ReviewAssignmentOut(BaseModel):
     status: str
     submitted_at: datetime | None = None
     created_at: datetime
+    first_opened_at: datetime | None = None
+    decline_reason: str = ""
+    declined_at: datetime | None = None
 
 
 class ReviewInviteOut(BaseModel):
@@ -1669,6 +1672,10 @@ class ReviewInviteOut(BaseModel):
 class ReviewCommentIn(BaseModel):
     field_key: str = ""
     body: str
+
+
+class ReviewDeclineIn(BaseModel):
+    reason: str = Field(default="", max_length=2000)
 
 
 class ReviewCommentResolveIn(BaseModel):
@@ -1771,6 +1778,18 @@ class ReviewerAccessOut(BaseModel):
     assignment_status: str = ""
     submitted_at: datetime | None = None
     can_submit: bool = True
+    # Portal robusto: que puede hacer el revisor y en que quedo su trabajo.
+    can_comment: bool = True
+    days_left: int | None = None
+    version_label: str = ""
+    coi_signed_at: datetime | None = None
+    coi_has_conflict: bool = False
+    comment_summary: dict[str, int] = {}
+    # Campos que el equipo cambio despues de que el revisor entrego.
+    changed_since_review: list[str] = []
+    updated_since_review: bool = False
+    decline_reason: str = ""
+    declined_at: datetime | None = None
 
 
 # --------------------------------------------------------------------------- #

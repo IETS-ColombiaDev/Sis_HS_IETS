@@ -1567,3 +1567,37 @@ en `pages.Users.js` y `server.users.js` (nuevo).
 
 - Las cuentas sin uso solo se señalan: no hay desactivación automática ni aviso al administrador.
 - `Chat.jsx` y `Alerts.jsx` tienen su propia copia del lector de fechas; conviene pasarlas a `parseDate`.
+
+## Portal del revisor robusto: privacidad, respuestas, declinar y cambios posteriores (28-11-2026, versión 7.22.0)
+
+**Por qué.** El portal devolvía todas las observaciones del expediente: el revisor externo veía las de otros pares, las
+notas internas y el correo de quien resolvía. No sabía si le habían respondido, no podía corregir una observación ni
+avisar que no podía revisar, y la coordinación no sabía si el enlace se había abierto.
+
+**Servidor.**
+
+- Migración `0014_review_portal`: `review_assignments.first_opened_at`, `decline_reason`, `declined_at`.
+- `routers/review_portal.py`: `_access` devuelve solo `own_comments` del revisor, con `resolved_by` fijo en
+  `TEAM_LABEL`; cuerpo en el orden de `FIELD_LABELS`; campos nuevos en `ReviewerAccessOut` (`can_comment`, `days_left`,
+  `version_label`, `comment_summary`, `changed_since_review`, `updated_since_review`, `decline_reason`, `declined_at`).
+  `access` puede ser `declined`.
+- Rutas nuevas: `POST /{token}/decline`, `PUT` y `DELETE /{token}/comments/{id}` (solo propias, abiertas y con el
+  documento sin publicar). La primera apertura graba `first_opened_at` y el evento `review:opened` una sola vez.
+- `evaluation_service`: `decline_review`, `own_comments`, `edit_own_comment`, `delete_own_comment`, `changes_since`,
+  `MAX_PORTAL_COMMENTS` (200). El estado `declinado` no cuenta en `_signed_kinds` ni en `queue_facts`, y no se revoca.
+  `submit_review` rechaza «observado» de un externo sin nota ni observación abierta.
+- Límites: nota del veredicto y detalle del conflicto, 4.000 caracteres (422). Un conflicto declarado exige detalle.
+- Eventos nuevos: `review:opened`, `review:decline`, `review:comment`, `review:comment_edit`, `review:comment_delete`.
+
+**Interfaz.** `pages/ReviewerPortal.jsx` reescrita con `pages/reviewer-portal.css` (prefijo `rp-`): pasos, índice,
+observaciones con respuesta, corregir y retirar, declinar, borradores en `localStorage` (`hs-revision-<id>-obs|nota`)
+e impresión. `Evaluation.jsx` muestra apertura del enlace, declinación y motivo. Traducciones en
+`pages.ReviewerPortal.js`, `pages.Evaluation.js`, `server.evaluation.js` y `server.audit.js`.
+
+**Pruebas.** `tests/test_portal_revisores.py` (9) y `e2e/portal_revisores.spec.js` (2).
+
+**Pendientes.**
+
+- No hay correo a la coordinación cuando el revisor entrega o declina, ni al revisor cuando le responden.
+- El portal no tiene límite de peticiones por dirección; solo el tope de 200 observaciones por invitación.
+- No se puede reenviar ni extender una invitación vencida: hay que invitar de nuevo.

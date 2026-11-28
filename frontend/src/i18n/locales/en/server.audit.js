@@ -42,6 +42,13 @@ export default {
   "El usuario de la aplicación no tiene permiso para modificar ni borrar registros.": "The application's database user has no permission to modify or delete records.",
   "El usuario de la aplicación conserva permiso para modificar o borrar registros.": "The application's database user still has permission to modify or delete records.",
   "Motor de base de datos sin verificación de protección.": "Database engine without a protection check.",
+
+  // Portal del revisor (7.22.0)
+  "Revisor declinó la invitación": "Reviewer declined the invitation",
+  "Revisor abrió el enlace": "Reviewer opened the link",
+  "Observación del revisor externo": "External reviewer comment",
+  "Observación corregida por el revisor": "Comment corrected by the reviewer",
+  "Observación retirada por el revisor": "Comment withdrawn by the reviewer",
 };
 
 export const patterns = [
