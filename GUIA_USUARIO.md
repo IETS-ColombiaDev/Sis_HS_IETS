@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.23.0 · actualizada el 28 de noviembre de 2026 (páginas públicas: búsqueda compartible y sin tildes, filtros con conteo, descarga del listado y más estadísticas de transparencia) |
+| **Versión del sistema** | 7.24.0 · actualizada el 28 de noviembre de 2026 (modelo de IA nombrado según el proveedor elegido, respuestas sin texto en chino, errores del proveedor en lenguaje claro y banderas en el idioma) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1018,6 +1018,16 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
 
 ---
 
+
+### Modelo de IA: nombre según el proveedor, nada en chino y banderas en el idioma (versión 7.24.0)
+
+- **«Modelo de IA» en lugar de una marca:** las pantallas, las ayudas y los mensajes hablan del «modelo de IA». El proveedor concreto (hoy MiniMax o Gemini) aparece solo donde importa saberlo: la etiqueta del encabezado y del asistente dice «Modelo de IA: proveedor · modelo», según el que esté seleccionado en Configuración.
+- **Nada en chino:** toda respuesta del modelo de IA lleva la instrucción de escribir en español (o en inglés si la interfaz está en inglés). Si aun así responde con caracteres chinos, japoneses o coreanos, el sistema se lo pide una vez más y limpia lo que quede; si la respuesta venía casi toda en otro idioma, la descarta y usa la respuesta de respaldo.
+- **Errores del proveedor en lenguaje claro:** en vez del texto crudo del proveedor, el sistema explica qué pasó: la llave no es válida, el plan no tiene saldo, se alcanzó el límite de consultas, el servicio no está disponible o tardó demasiado.
+- **Lectura analítica en su idioma:** la lectura con IA de Analítica se redacta y se guarda por idioma.
+- **Selector de idioma con banderas:** Colombia para el español, Reino Unido y Estados Unidos para cada inglés.
+
+Los textos que el sistema guarda para todo el equipo (señales extraídas, recomendaciones, notas mejoradas) se siguen escribiendo en español.
 
 ### Páginas públicas: búsqueda compartible, filtros con conteo, descarga y más estadísticas (versión 7.23.0)
 

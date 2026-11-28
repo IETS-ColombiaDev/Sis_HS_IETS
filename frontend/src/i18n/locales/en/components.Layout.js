@@ -97,4 +97,10 @@ export default {
   "Cerrar sesión": "Sign out",
   "Contraseña actualizada. Sus otras sesiones se cerraron.": "Password updated. Your other sessions were signed out.",
   "Saltar al contenido": "Skip to content",
+
+  // Modelo de IA neutral al proveedor (7.24.0)
+  "Modelo de IA: {detalle}": "AI model: {detalle}",
+  "Modelo de IA": "AI model",
+  "El modelo de IA no tiene llave. Clic para configurarlo.": "The AI model has no key. Click to set it up.",
+  "El modelo de IA no está configurado. Solicite a un administrador que lo active.": "The AI model is not set up. Ask an administrator to enable it.",
 };

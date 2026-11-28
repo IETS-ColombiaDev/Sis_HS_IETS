@@ -76,13 +76,13 @@ export const GLOSSARY = {
   ocr:
     t("OCR: la IA lee texto dentro de imágenes o PDFs de sitios web cuando la página no entrega datos estructurados."),
   minimax:
-    t("MiniMax: modelo de inteligencia artificial usado para resumir, extraer datos de sitios y apoyar la redacción. No reemplaza el juicio del analista."),
+    t("Modelo de IA: inteligencia artificial que resume, extrae datos de sitios y apoya la redacción. El proveedor se elige en Configuración. No reemplaza el juicio del analista."),
   prompt_vigilancia:
-    t("Instrucciones que MiniMax sigue al extraer fichas. No debe inventar NCT ni tecnologías ausentes del texto. Variables: {source_title}, {source_url}, {pages_visited}, {content}, {ocr_note} y {max_items}."),
+    t("Instrucciones que el modelo de IA sigue al extraer fichas. No debe inventar NCT ni tecnologías ausentes del texto. Variables: {source_title}, {source_url}, {pages_visited}, {content}, {ocr_note} y {max_items}."),
   token_ia:
-    t("La llave de MiniMax se guarda en el servidor. El panel muestra el saldo del plan y los tokens que esta aplicación ya consumió en llamadas reales."),
+    t("La llave del modelo de IA se guarda en el servidor. El panel muestra el saldo del plan y los tokens que esta aplicación ya consumió en llamadas reales."),
   flujo_ingesta:
-    t("Orden fijo: cola → descarga HTTP → PDF/HTML → heurística → fichas internas → OCR (opcional) → MiniMax (opcional) → huella y bandeja. Un sitio que falle no tumba las demás fuentes."),
+    t("Orden fijo: cola → descarga HTTP → PDF/HTML → heurística → fichas internas → OCR (opcional) → modelo de IA (opcional) → huella y bandeja. Un sitio que falle no tumba las demás fuentes."),
   cluster:
     t("Clúster: grupo de enfermedades o problemas de salud (cáncer, huérfanas, alto costo, etc.) para organizar las tecnologías."),
   tipologia:

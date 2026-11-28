@@ -138,8 +138,8 @@ function GeminiPill({ status, isAdmin }) {
         .filter(Boolean)
         .join(" ")
     : isAdmin
-    ? t("La IA no tiene token. Clic para configurar MiniMax.")
-    : t("La IA no está configurada. Solicite a un administrador la llave de MiniMax.");
+    ? t("El modelo de IA no tiene llave. Clic para configurarlo.")
+    : t("El modelo de IA no está configurado. Solicite a un administrador que lo active.");
   return (
     <Tooltip text={tip}>
       <button

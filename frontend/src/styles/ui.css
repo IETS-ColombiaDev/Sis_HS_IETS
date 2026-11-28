@@ -923,52 +923,103 @@ form > .fb-public-note:first-child {
   margin: 14px 0 6px;
 }
 
-/* Selector de idioma (cabecera, ingreso y pantallas públicas) */
+/* Selector de idioma con banderas (cabecera, ingreso y pantallas públicas) */
 .lang-switch {
+  position: relative;
+  display: inline-flex;
+}
+.lang-switch-button {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   height: 34px;
-  padding: 0 6px 0 8px;
+  padding: 0 8px;
   border: 1px solid #dbe3ef;
   border-radius: 10px;
   background: #fff;
   color: #334155;
+  font: inherit;
   font-size: 12.5px;
   font-weight: 600;
-}
-.lang-switch-icon {
-  font-size: 13px;
-  line-height: 1;
-}
-.lang-switch select {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  padding: 4px 2px;
   cursor: pointer;
-  max-width: 132px;
+  white-space: nowrap;
 }
-.lang-switch select:focus-visible {
+.lang-switch-button:hover {
+  background: #f8fafc;
+}
+.lang-switch-button:focus-visible,
+.lang-switch-menu button:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
-  border-radius: 6px;
 }
-.lang-switch--dark {
+.lang-flag {
+  width: 21px;
+  height: 14px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.18);
+  flex: none;
+}
+.lang-switch-short {
+  display: none;
+}
+.lang-switch-caret {
+  font-size: 10px;
+  opacity: 0.7;
+}
+.lang-switch-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 60;
+  min-width: 210px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #dbe3ef;
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+}
+.lang-switch-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #0f172a;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lang-switch-menu button:hover {
+  background: #f1f5f9;
+}
+.lang-switch-menu button.is-current {
+  background: #eff6ff;
+  font-weight: 700;
+}
+.lang-switch-country {
+  margin-left: auto;
+  color: #64748b;
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.lang-switch--dark .lang-switch-button {
   border-color: rgba(255, 255, 255, 0.35);
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
 }
-.lang-switch--dark select option {
-  color: #0f172a;
-}
 @media (max-width: 720px) {
-  .lang-switch-icon {
+  .lang-switch-label {
     display: none;
   }
-  .lang-switch select {
-    max-width: 96px;
+  .lang-switch-short {
+    display: inline;
   }
 }
 

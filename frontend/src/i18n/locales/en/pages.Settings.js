@@ -233,4 +233,9 @@ export default {
   "Eliminar": "Delete",
   "Ocultar": "Hide",
   "Mostrar": "Show",
+
+  // Modelo de IA neutral al proveedor (7.24.0)
+  "Requiere la llave de un proveedor de IA": "Requires the key of an AI provider",
+  "El proveedor del modelo de IA se elige en esta pantalla: MiniMax, Gemini o automático.": "The AI model provider is chosen on this screen: MiniMax, Gemini or automatic.",
+  "Con OCR, el modelo de visión lee imágenes y PDF escaneados de las fuentes.": "With OCR, the vision model reads images and scanned PDFs from the sources.",
 };

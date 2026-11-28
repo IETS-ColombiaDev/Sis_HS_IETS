@@ -50,11 +50,11 @@ const STEPS = [
   {
     id: "ai",
     icon: "bulb",
-    title: t("Inteligencia artificial (MiniMax, con Gemini de respaldo)"),
+    title: t("Inteligencia artificial (modelo de IA)"),
     body: (
       <>
         {tr(
-          "Con una <b>llave de MiniMax</b> (o Gemini) configurada en Configuración (solo superadministrador), la IA funciona al 100%: genera recomendaciones de adopción, responde en el chat con contexto del sistema, enriquece señales y mejora notas del equipo. Sin llave, el sistema sigue operando con datos del escaneo y respuestas preliminares.",
+          "Con la <b>llave del modelo de IA</b> configurada en Configuración (solo superadministrador), la IA funciona al 100%: genera recomendaciones de adopción, responde en el chat con contexto del sistema, enriquece señales y mejora notas del equipo. Sin llave, el sistema sigue operando con datos del escaneo y respuestas preliminares.",
           null,
           B
         )}

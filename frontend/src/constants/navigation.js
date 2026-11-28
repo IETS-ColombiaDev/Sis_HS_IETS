@@ -318,7 +318,7 @@ export const HOWTO = [
     title: t("Preguntar a la IA sobre las tecnologías registradas"),
     to: "/chat",
     perm: null,
-    keys: t("preguntar, ia, chat, asistente ia, conversar, minimax").split(", "),
+    keys: t("preguntar, ia, chat, asistente ia, conversar, modelo de ia").split(", "),
     steps: [t("Abra Asistente IA y escriba su pregunta; responde con lo que hay en el sistema.")],
   },
   {
@@ -331,10 +331,10 @@ export const HOWTO = [
   },
   {
     id: "configuracion-ia",
-    title: t("Configurar la IA (MiniMax)"),
+    title: t("Configurar el modelo de IA"),
     to: "/configuracion",
     perm: "config:manage",
-    keys: t("configurar ia, token, llave, minimax, modelo, api key, ia sin configurar").split(", "),
+    keys: t("configurar ia, token, llave, minimax, gemini, proveedor, modelo, api key, ia sin configurar").split(", "),
     steps: [t("Abra Configuración, pestaña «Integración con IA»."), t("Pegue la llave, «Detectar mejor modelo» y «Guardar IA».")],
   },
   {

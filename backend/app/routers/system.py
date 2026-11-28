@@ -20,6 +20,7 @@ def system_status():
     enabled = ai_service.is_enabled()
     model = ai_service.current_model() if enabled else ""
     provider = ai_service.active_provider()
+    described = ai_service.describe()
     fb = firebase_db.status()
     return SystemStatus(
         gemini_enabled=enabled,
@@ -35,6 +36,8 @@ def system_status():
         recaptcha_site_key=settings.recaptcha_site_key,
         ai_enabled=enabled,
         ai_provider=provider,
+        ai_provider_name=described["provider_name"],
+        ai_label=described["label"],
         ai_model=model,
         ai_ocr_enabled=ai_service.ocr_enabled(),
         ai_web_enabled=ai_service.web_assist_enabled(),
