@@ -11,4 +11,12 @@ export default {
   "Distribución por clúster": "Distribution by cluster",
   "Aún no hay fichas publicadas clasificadas.": "There are no categorized published fact sheets yet.",
   "Consultar expedientes": "Browse dossiers",
+
+  // Páginas públicas robustas (7.23.0)
+  "Ver estas fichas en el buscador": "View these records in the search",
+  "Distribución por fase de desarrollo": "Distribution by development phase",
+  "Distribución por tipo de tecnología": "Distribution by technology type",
+  "Fichas publicadas por año": "Records published per year",
+  "Últimas fichas publicadas": "Latest published records",
+  "Cada barra lleva al buscador con ese filtro aplicado.": "Each bar opens the search with that filter applied.",
 };

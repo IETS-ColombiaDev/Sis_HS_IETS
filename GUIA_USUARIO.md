@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.22.0 · actualizada el 28 de noviembre de 2026 (portal del revisor externo: respuestas del equipo, corregir y retirar observaciones, declinar y cambios posteriores a la revisión) |
+| **Versión del sistema** | 7.23.0 · actualizada el 28 de noviembre de 2026 (páginas públicas: búsqueda compartible y sin tildes, filtros con conteo, descarga del listado y más estadísticas de transparencia) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1018,6 +1018,21 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
 
 ---
 
+
+### Páginas públicas: búsqueda compartible, filtros con conteo, descarga y más estadísticas (versión 7.23.0)
+
+Las tres páginas que cualquier persona abre sin cuenta (`/expedientes`, la ficha y `/transparencia`) cambian así:
+
+- **Búsqueda más tolerante:** no importan tildes ni mayúsculas, y cada palabra se busca en el nombre, la denominación común, el título, la indicación, el fabricante, el clúster y los números de ensayo (NCT).
+- **La búsqueda queda en la dirección:** el enlace se puede copiar y compartir, recargar conserva los resultados y el botón Atrás funciona.
+- **Filtros con conteo:** cada opción dice cuántas fichas tiene. Los filtros activos aparecen como etiquetas que se quitan con un clic.
+- **Orden:** publicación más reciente, más antigua o nombre.
+- **Resultados más completos:** indicación, clúster, tipo de tecnología, fase y fecha de publicación.
+- **Descargar estos resultados (CSV):** el listado público con los filtros aplicados, para abrir en Excel.
+- **Ficha:** tipo de tecnología, fase, producto y fecha de publicación; índice del contenido; otras fichas del mismo clúster; texto para citarla y botón «Copiar enlace».
+- **Transparencia:** además del clúster, distribución por fase, por tipo de tecnología y por año, fecha de la última publicación y las últimas fichas. Cada barra abre el buscador con ese filtro.
+
+Ninguna de estas páginas muestra presupuestos, comparadores ni campos o expedientes confidenciales.
 
 ### Portal del revisor externo: respuestas del equipo, corregir, declinar y cambios posteriores (versión 7.22.0)
 

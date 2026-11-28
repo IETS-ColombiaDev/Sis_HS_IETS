@@ -22,7 +22,7 @@ test("buscador de expedientes, ficha y transparencia sin datos restringidos", as
   expect(Number(paged.headers()["x-total-count"])).toBe(list.length);
   expect((await paged.json()).length).toBe(Math.min(1, list.length));
   const filters = await (await request.get("/api/public/technologies/filters")).json();
-  expect(Object.keys(filters).sort()).toEqual(["clusters", "phases", "tech_types", "total", "years"]);
+  expect(Object.keys(filters).sort()).toEqual(["clusters", "phases", "tech_types", "total", "year_counts", "years"]);
   expect(filters.total).toBe(list.length);
   expect((await request.get("/api/public/technologies?phase=inventada")).status()).toBe(422);
   if (list.length) {
@@ -55,6 +55,7 @@ test("buscador de expedientes, ficha y transparencia sin datos restringidos", as
   await settle(page);
   await expect(page.getByText("Tecnologías publicadas")).toBeVisible();
   const stats = await (await request.get("/api/public/strategy/stats")).json();
-  expect(Object.keys(stats).sort()).toEqual(["by_cluster", "cycles", "published"]);
+  expect(Object.keys(stats).sort()).toEqual(["by_cluster", "by_phase", "by_type", "by_year", "cycles", "last_published_at", "published", "recent"]);
+  for (const key of ["budget", "presupuest", "comparator"]) expect(JSON.stringify(stats).toLowerCase()).not.toContain(key);
   expectClean(errors);
 });
