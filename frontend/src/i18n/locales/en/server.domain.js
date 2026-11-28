@@ -491,9 +491,32 @@ export default {
   "Copia en pausa: aún no se pudo leer Firestore; se reintenta sola.":
     "Backup paused: Firestore could not be read yet; it will retry on its own.",
   "no se pudo determinar la base de Firestore": "the Firestore database could not be determined",
+
+  // Modelo de IA neutral al proveedor (7.24.0)
+  "Modo sin IA. No se encontró contexto específico para su consulta en la base de datos. Configure el modelo de IA y ejecute un escaneo de las fuentes para enriquecer la información.": "No-AI mode. No specific context was found for your query in the database. Set up the AI model and run a scan of the sources to enrich the information.",
+  "El proveedor respondió con un mensaje que no se pudo interpretar.": "The provider replied with a message that could not be interpreted.",
+  "IA no configurada. Configure el modelo de IA en Configuración.": "AI not configured. Set up the AI model in Settings.",
 };
 
 export const patterns = [
+  {
+    // Errores del modelo de IA, ya sin el texto crudo del proveedor (ai_service.friendly_error).
+    re: /^\[Error del modelo de IA \((.+?)\): (.+?)(?: \(HTTP (\d{3})\))?\.\]$/,
+    en: (m) => {
+      const reasons = {
+        "la llave no es válida o no tiene permiso": "the key is not valid or lacks permission",
+        "el plan no tiene saldo o cupo disponible": "the plan has no balance or quota left",
+        "se alcanzó el límite de consultas; intente de nuevo en unos minutos": "the request limit was reached; try again in a few minutes",
+        "tardó demasiado en responder": "took too long to respond",
+        "el servicio del proveedor no está disponible": "the provider's service is unavailable",
+        "no se pudo establecer la conexión": "the connection could not be established",
+        "no respondió": "did not respond",
+        "respondió en un idioma no admitido": "replied in an unsupported language",
+      };
+      const who = m[1] === "modelo de IA" ? "AI model" : m[1];
+      return `[AI model error (${who}): ${reasons[m[2]] || m[2]}${m[3] ? ` (HTTP ${m[3]})` : ""}.]`;
+    },
+  },
   // ---------------------------------------------------------------- cycle_service.py
   {
     re: /^La ventana del ciclo es de (\d+) semanas y debe estar entre (\d+) y (\d+) semanas \(parámetro metodológico\)\.$/,

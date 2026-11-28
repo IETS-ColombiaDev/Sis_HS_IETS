@@ -303,8 +303,16 @@ def _facts_for_prompt(f: dict) -> str:
     return json.dumps(keep, ensure_ascii=False, indent=1)[:6000]
 
 
-def _stored(db: Session) -> dict:
-    raw = settings_store.get_value(db, NARRATIVE_KEY, "")
+def _narrative_key(language: str | None) -> str:
+    """La lectura se guarda por idioma: cada quien la lee en el que eligio."""
+    from . import ai_service
+
+    code = (language or "").strip()
+    return f"{NARRATIVE_KEY}.{code}" if ai_service.language_rule(code) else NARRATIVE_KEY
+
+
+def _stored(db: Session, language: str | None = None) -> dict:
+    raw = settings_store.get_value(db, _narrative_key(language), "")
     try:
         data = json.loads(raw) if raw else {}
     except (ValueError, TypeError):
@@ -312,14 +320,14 @@ def _stored(db: Session) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def narrative(db: Session, f: dict, *, force: bool = False) -> dict:
+def narrative(db: Session, f: dict, *, force: bool = False, language: str | None = None) -> dict:
     """Lectura ejecutiva redactada por la IA con las cifras dadas (guardada entre visitas)."""
     from . import ai_service
 
     cfg = intelligence.load_config(db)
     if not cfg["analytics_ai"]:
         return {"text": "", "status": "apagada", "note": "La lectura con IA está apagada en Configuración › Inteligencia."}
-    stored = _stored(db)
+    stored = _stored(db, language)
     # Las cifras cambian con cada senal: la lectura se renueva por tiempo, no por cada cambio.
     key = hashlib.sha256(json.dumps([f["date"], f["total"] // 25, f["pending"] // 25], sort_keys=True).encode()).hexdigest()[:16]
     fresh = False
@@ -343,7 +351,7 @@ def narrative(db: Session, f: dict, *, force: bool = False) -> dict:
     try:
         text, model = ai_service.generate(
             intelligence.fill(p["analytics_user"], date=f["date"], facts=_facts_for_prompt(f)),
-            system=p["analytics_system"], temperature=0.2, max_tokens=700, timeout=60,
+            system=p["analytics_system"], temperature=0.2, max_tokens=700, timeout=60, language=language,
         )
     except Exception as exc:  # noqa: BLE001
         log.warning("Lectura analitica con IA: %s", exc)
@@ -353,12 +361,12 @@ def narrative(db: Session, f: dict, *, force: bool = False) -> dict:
         return {"text": stored.get("text", ""), "model": stored.get("model", ""), "at": stored.get("at"), "status": "error",
                 "note": "La IA no respondió. Se conserva la lectura anterior, si la hay."}
     record = {"text": text[:4000], "model": model or "", "at": datetime.now(timezone.utc).isoformat(), "key": key}
-    settings_store.set_value(db, NARRATIVE_KEY, json.dumps(record, ensure_ascii=False))
+    settings_store.set_value(db, _narrative_key(language), json.dumps(record, ensure_ascii=False))
     db.commit()
     return {"text": record["text"], "model": record["model"], "at": record["at"], "status": "nueva"}
 
 
-def insights(db: Session, *, generate: bool = False) -> dict:
+def insights(db: Session, *, generate: bool = False, language: str | None = None) -> dict:
     intelligence.safe_sync(db)
     f = facts(db)
     return {
@@ -366,5 +374,5 @@ def insights(db: Session, *, generate: bool = False) -> dict:
         "framework": framework(f),
         "series": f["series"],
         "facts": f,
-        "narrative": narrative(db, f, force=generate),
+        "narrative": narrative(db, f, force=generate, language=language),
     }

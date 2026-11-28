@@ -26,8 +26,11 @@ test("el selector cambia entre español, inglés británico e inglés americano 
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
 
   const pick = async (code) => {
-    await Promise.all([page.waitForEvent("load"), page.getByTestId("language-switch").selectOption(code)]);
-    await expect(page.getByTestId("language-switch")).toHaveValue(code);
+    await page.getByTestId("language-switch").click();
+    await expect(page.getByTestId(`language-option-${code}`).locator("svg.lang-flag")).toBeVisible();
+    if (process.env.SHOTS_OUT && code === "en-GB") await page.screenshot({ path: `${process.env.SHOTS_OUT}/idioma_banderas.png` });
+    await Promise.all([page.waitForEvent("load"), page.getByTestId(`language-option-${code}`).click()]);
+    await expect(page.getByTestId("language-switch")).toHaveAttribute("data-value", code);
   };
 
   await pick("en-GB");

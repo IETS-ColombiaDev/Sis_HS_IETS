@@ -305,7 +305,7 @@ export default function Scan() {
         step="identificacion"
         title={t("Vigilancia de fuentes")}
         titleHint={GLOSSARY.vigilancia}
-        purpose={t("Fase 1 · Identificación: el rastreador entra a cada fuente, sigue hasta las fichas internas y, si MiniMax está activo, extrae las señales.")}
+        purpose={t("Fase 1 · Identificación: el rastreador entra a cada fuente, sigue hasta las fichas internas y, si el modelo de IA está activo, extrae las señales.")}
         actions={
           <div className="scan-hero-actions">
             <div className="scan-hero-buttons">

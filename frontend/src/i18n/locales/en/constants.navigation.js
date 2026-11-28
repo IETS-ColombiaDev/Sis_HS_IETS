@@ -294,4 +294,9 @@ export default {
   "¿Dónde están las copias de seguridad?": "Where are the backups?",
   "¿Cómo creo un usuario?": "How do I create a user?",
   "¿Qué hace cada perfil?": "What does each profile do?",
+
+  // Modelo de IA neutral al proveedor (7.24.0)
+  "preguntar, ia, chat, asistente ia, conversar, modelo de ia": "ask the ai, ai, chat, ai assistant, question, ai model",
+  "Configurar el modelo de IA": "Set up the AI model",
+  "configurar ia, token, llave, minimax, gemini, proveedor, modelo, api key, ia sin configurar": "configure ai, configure the ai, set up ai, set up the ai, token, key, minimax, gemini, provider, model, api key, ai not configured",
 };

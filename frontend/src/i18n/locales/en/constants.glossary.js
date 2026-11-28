@@ -426,6 +426,12 @@ export default {
     "Address from which the request was made. If it is empty, the action was performed by an internal process.",
   "Reconstruye en orden cronológico todo lo que le pasó a este registro, desde su creación.":
     "Reconstructs in chronological order everything that happened to this record since it was created.",
+
+  // Modelo de IA neutral al proveedor (7.24.0)
+  "Modelo de IA: inteligencia artificial que resume, extrae datos de sitios y apoya la redacción. El proveedor se elige en Configuración. No reemplaza el juicio del analista.": "AI model: artificial intelligence that summarises, extracts data from sites and supports drafting. The provider is chosen in Settings. It does not replace the analyst's judgement.",
+  "Instrucciones que el modelo de IA sigue al extraer fichas. No debe inventar NCT ni tecnologías ausentes del texto. Variables: {source_title}, {source_url}, {pages_visited}, {content}, {ocr_note} y {max_items}.": "Instructions the AI model follows when extracting records. It must not invent NCT numbers or technologies that are absent from the text. Variables: {source_title}, {source_url}, {pages_visited}, {content}, {ocr_note} and {max_items}.",
+  "La llave del modelo de IA se guarda en el servidor. El panel muestra el saldo del plan y los tokens que esta aplicación ya consumió en llamadas reales.": "The AI model key is stored on the server. The panel shows the plan balance and the tokens this application has already consumed in real calls.",
+  "Orden fijo: cola → descarga HTTP → PDF/HTML → heurística → fichas internas → OCR (opcional) → modelo de IA (opcional) → huella y bandeja. Un sitio que falle no tumba las demás fuentes.": "Fixed order: queue → HTTP download → PDF/HTML → heuristics → internal detail pages → OCR (optional) → AI model (optional) → fingerprint and inbox. A site that fails does not bring down the other sources.",
 };
 
 // "cutoff" (EE. UU.) se escribe "cut-off" en inglés británico.

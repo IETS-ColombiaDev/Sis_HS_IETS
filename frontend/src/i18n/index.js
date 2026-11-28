@@ -14,9 +14,9 @@ import { createElement, Fragment } from "react";
 const STORAGE_KEY = "iets_hs_lang";
 
 export const LANGUAGES = [
-  { code: "es", label: "Español", short: "ES", intl: "es-CO", html: "es" },
-  { code: "en-GB", label: "English (UK)", short: "EN-GB", intl: "en-GB", html: "en-GB" },
-  { code: "en-US", label: "English (US)", short: "EN-US", intl: "en-US", html: "en-US" },
+  { code: "es", label: "Español", short: "ES", country: "Colombia", intl: "es-CO", html: "es" },
+  { code: "en-GB", label: "English (UK)", short: "EN-GB", country: "United Kingdom", intl: "en-GB", html: "en-GB" },
+  { code: "en-US", label: "English (US)", short: "EN-US", country: "United States", intl: "en-US", html: "en-US" },
 ];
 
 const CODES = LANGUAGES.map((l) => l.code);

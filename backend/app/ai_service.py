@@ -1,17 +1,24 @@
-"""Fachada de IA: MiniMax (principal) con Gemini como respaldo opcional.
+"""Fachada del modelo de IA. El proveedor (MiniMax, Gemini) sale de la configuracion.
 
 El proveedor `auto` usa MiniMax si hay llave; si no, Gemini. `off` la apaga.
 El OCR de paginas e imagenes solo corre cuando `ai_ocr_enabled` esta activo
-y MiniMax-M3 (vision) esta disponible.
+y el proveedor tiene un modelo de vision.
+
+Los textos visibles hablan de "modelo de IA": el nombre del proveedor se
+toma de `describe()`, nunca se escribe fijo. Toda salida pasa por `generate`,
+que fija el idioma y descarta texto en chino, japones o coreano.
 """
 from __future__ import annotations
 
 import json
+import logging
 import re
 import threading
 
 from . import gemini_service, minimax_service
 from .config import settings
+
+log = logging.getLogger(__name__)
 
 SYSTEM_ANALYST = (
     "Eres un analista senior de evaluacion de tecnologias sanitarias (ETS) del IETS "
@@ -155,22 +162,124 @@ def test_connection(provider_name: str | None = None, api_key: str | None = None
     if who == "gemini":
         result = gemini_service.test_connection(api_key=api_key)
         result["provider"] = "gemini"
-        return result
-    result = minimax_service.test_connection(api_key=api_key)
-    result["provider"] = "minimax"
+    else:
+        result = minimax_service.test_connection(api_key=api_key)
+        result["provider"] = "minimax"
+    message = str(result.get("message") or "")
+    if message.startswith("[Error"):
+        message = friendly_error(message, who)
+    result["message"] = clean_message(message)
+    result["provider_name"] = PROVIDER_NAMES.get(who, "")
     return result
 
+# --------------------------------------------------------------------------- #
+#  Nombre del proveedor, idioma de salida y limpieza de la respuesta
+# --------------------------------------------------------------------------- #
+# El sistema habla de "modelo de IA"; el proveedor concreto sale de la configuracion.
+PROVIDER_NAMES = {"minimax": "MiniMax", "gemini": "Google Gemini"}
+GENERIC_NAME = "modelo de IA"
 
-def generate(
-    prompt: str,
-    system: str | None = None,
-    temperature: float = 0.5,
-    images: list[dict] | None = None,
-    max_tokens: int | None = None,
-    timeout: float | None = None,
-) -> tuple[str, str]:
-    """Genera texto con el proveedor activo. Devuelve (texto, modelo)."""
+
+def provider_name(who: str | None = None) -> str:
+    """Nombre visible del proveedor activo (o del indicado); cadena vacia si no hay."""
+    return PROVIDER_NAMES.get((who if who is not None else active_provider()) or "", "")
+
+
+def describe() -> dict:
+    """Como nombrar la IA en pantalla: proveedor elegido, modelo y etiqueta lista."""
     who = active_provider()
+    name = provider_name(who)
+    model = current_model() if who else ""
+    return {
+        "provider": who,
+        "provider_name": name,
+        "model": model,
+        "label": " · ".join(part for part in (name, model) if part),
+    }
+
+
+# Escrituras que el sistema no debe mostrar: chino, japones y coreano (y su puntuacion).
+_FOREIGN_SCRIPT = re.compile(
+    "[\u2e80-\u2fdf\u3000-\u303f\u3040-\u30ff\u3100-\u312f\u3130-\u318f\u31a0-\u31ff"
+    "\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]+"
+)
+# Si al quitar esos caracteres queda menos de esta parte, la respuesta no sirve.
+_MIN_KEPT = 0.6
+_SPANISH_RULE = (
+    "Escribe exclusivamente en espanol. Nunca uses caracteres chinos, japoneses ni coreanos, "
+    "ni siquiera en razonamientos, notas o parentesis."
+)
+_NO_FOREIGN_RULE = " Never use Chinese, Japanese or Korean characters."
+
+
+def has_foreign_script(text: str) -> bool:
+    return bool(_FOREIGN_SCRIPT.search(text or ""))
+
+
+def strip_foreign_script(text: str) -> str:
+    """Quita los tramos en chino, japones o coreano y ordena lo que queda."""
+    out = _FOREIGN_SCRIPT.sub(" ", text or "")
+    out = re.sub(r"\(\s*\)|\[\s*\]", "", out)
+    out = re.sub(r"[ \t]{2,}", " ", out)
+    out = re.sub(r" +([,.;:)\]])", r"\1", out)
+    out = re.sub(r"([(\[]) +", r"\1", out)
+    return "\n".join(line.rstrip() for line in out.split("\n")).strip()
+
+
+def output_rule(language: str | None) -> str:
+    """Regla de idioma que acompana a toda generacion."""
+    rule = language_rule(language)
+    return (rule + _NO_FOREIGN_RULE) if rule else _SPANISH_RULE
+
+
+def _with_output_rule(system: str | None, language: str | None) -> str:
+    rule = output_rule(language)
+    base = (system or "").strip()
+    if rule in base or (language_rule(language) and language_rule(language) in base):
+        return base + (_NO_FOREIGN_RULE if language_rule(language) and _NO_FOREIGN_RULE not in base else "")
+    return f"{base} {rule}".strip()
+
+
+_ERROR_REASONS = (
+    (("401", "403", "unauthorized", "invalid api key", "invalid_api_key", "permission"), "la llave no es válida o no tiene permiso"),
+    (("402", "insufficient", "balance", "quota", "billing"), "el plan no tiene saldo o cupo disponible"),
+    (("429", "rate limit", "too many"), "se alcanzó el límite de consultas; intente de nuevo en unos minutos"),
+    (("timeout", "timed out", "deadline"), "tardó demasiado en responder"),
+    (("500", "502", "503", "504", "529", "overloaded", "unavailable"), "el servicio del proveedor no está disponible"),
+    (("connect", "network", "dns", "ssl"), "no se pudo establecer la conexión"),
+)
+
+
+def friendly_error(raw: str, who: str | None = None) -> str:
+    """Error del proveedor en español claro, sin el texto crudo (que puede venir en otro idioma)."""
+    low = (raw or "").lower()
+    code = re.search(r"http (\d{3})", low)
+    reason = "no respondió"
+    for needles, text in _ERROR_REASONS:
+        if any(n in low for n in needles):
+            reason = text
+            break
+    name = provider_name(who) or GENERIC_NAME
+    suffix = f" (HTTP {code.group(1)})" if code else ""
+    return f"[Error del modelo de IA ({name}): {reason}{suffix}.]"
+
+
+def clean_message(text: str) -> str:
+    """Mensaje de un proveedor apto para mostrar: sin tramos en otra escritura."""
+    if not has_foreign_script(text):
+        return text or ""
+    return strip_foreign_script(text) or "El proveedor respondió con un mensaje que no se pudo interpretar."
+
+
+def _dispatch(
+    who: str,
+    prompt: str,
+    system: str | None,
+    temperature: float,
+    images: list[dict] | None,
+    max_tokens: int | None,
+    timeout: float | None,
+) -> tuple[str, str]:
     if who == "minimax":
         kwargs = {
             "system": system,
@@ -186,12 +295,53 @@ def generate(
             return text, model
         if gemini_service.is_enabled() and not images:
             fallback, gmodel = gemini_service._generate(prompt, system=system, temperature=temperature)
-            if fallback:
+            if fallback and not fallback.startswith("[Error"):
                 return fallback, gmodel or model
         return text, model
     if who == "gemini":
         return gemini_service._generate(prompt, system=system, temperature=temperature)
     return ("", "")
+
+
+def generate(
+    prompt: str,
+    system: str | None = None,
+    temperature: float = 0.5,
+    images: list[dict] | None = None,
+    max_tokens: int | None = None,
+    timeout: float | None = None,
+    language: str | None = None,
+) -> tuple[str, str]:
+    """Genera texto con el proveedor activo. Devuelve (texto, modelo).
+
+    Toda salida lleva la regla de idioma (español, o el de la interfaz si se
+    indica `language`). Si aun asi el modelo responde con caracteres chinos,
+    japoneses o coreanos se le pide una vez mas; lo que quede se limpia, y si
+    la respuesta era casi toda en otra escritura se devuelve como error para
+    que cada pantalla use su respuesta de respaldo.
+    """
+    who = active_provider()
+    if not who:
+        return ("", "")
+    full_system = _with_output_rule(system, language)
+    text, model = _dispatch(who, prompt, full_system, temperature, images, max_tokens, timeout)
+    if not text:
+        return text, model
+    if text.startswith("[Error"):
+        log.warning("Modelo de IA (%s): %s", who, text[:300])
+        return friendly_error(text, who), model
+    if not has_foreign_script(text):
+        return text, model
+    strict = f"{prompt}\n\n{output_rule(language)} Reescribe la respuesta completa cumpliendo esa regla."
+    again, again_model = _dispatch(who, strict, full_system, temperature, images, max_tokens, timeout)
+    if again and not again.startswith("[Error") and not has_foreign_script(again):
+        return again, again_model or model
+    best = again if again and not again.startswith("[Error") else text
+    cleaned = strip_foreign_script(best)
+    if len(cleaned) < _MIN_KEPT * len(best.strip()):
+        log.warning("Modelo de IA (%s): respuesta en otra escritura descartada", who)
+        return f"[Error del modelo de IA ({provider_name(who) or GENERIC_NAME}): respondió en un idioma no admitido.]", model
+    return cleaned, model
 
 
 def generate_adoption_recommendation(finding, source) -> tuple[str, str]:
@@ -244,7 +394,7 @@ Responde en {'ingles' if language_rule(language) else 'espanol'}, basandote prin
 alcanza, indicalo y ofrece orientacion general de ETS/escaneo de horizonte. Cita las fuentes por
 su titulo cuando corresponda. Se claro y conciso.
 {language_rule(language)}"""
-    text, model = generate(prompt, system=_localized(SYSTEM_ANALYST, language), temperature=0.5)
+    text, model = generate(prompt, system=_localized(SYSTEM_ANALYST, language), temperature=0.5, language=language)
     if not text or text.startswith("[Error"):
         text = _fallback_chat(question, context)
         model = model or "fallback (sin IA)"
@@ -307,7 +457,7 @@ def _fallback_recommendation(finding, source) -> str:
         f"**Tipo:** {finding.technology_type or 'no determinado'} | "
         f"**Horizonte:** {finding.horizon or 'no determinado'}\n\n"
         f"Este hallazgo proviene de *{source.title}*. Para generar una recomendación de adopción "
-        f"detallada para Colombia, configure MiniMax o Gemini en Configuración. "
+        f"detallada para Colombia, configure el modelo de IA en Configuración. "
         f"Entretanto, se sugiere: (1) verificar la señal en INVIMA y en la ruta de ETS del IETS, "
         f"(2) estimar carga de enfermedad y población objetivo en Colombia, y (3) evaluar impacto "
         f"presupuestal preliminar.\n\nIMPACTO: medio"
@@ -317,11 +467,11 @@ def _fallback_recommendation(finding, source) -> str:
 def _fallback_chat(question: str, context: str) -> str:
     if context.strip():
         return (
-            "Modo sin IA (configure MiniMax en Configuración para respuestas generativas). "
+            "Modo sin IA (configure el modelo de IA en Configuración para respuestas generativas). "
             "Según la información disponible en el sistema, estos son los elementos más relevantes "
             f"para su consulta:\n\n{context[:1500]}"
         )
     return (
         "Modo sin IA. No se encontró contexto específico para su consulta en la base de datos. "
-        "Configure MiniMax y ejecute un escaneo de las fuentes para enriquecer la información."
+        "Configure el modelo de IA y ejecute un escaneo de las fuentes para enriquecer la información."
     )

@@ -33,4 +33,8 @@ export default {
   "Tiempo real": "Real time",
   "El indicador <b>En vivo</b> en la barra superior confirma que los datos se comparten al instante. Escaneos, hallazgos, notas y gráficas se refrescan automáticamente cada pocos segundos para todo el equipo.":
     "The <b>Live</b> indicator in the top bar confirms that data is shared instantly. Scans, findings, notes and charts refresh automatically every few seconds for the whole team.",
+
+  // Modelo de IA neutral al proveedor (7.24.0)
+  "Inteligencia artificial (modelo de IA)": "Artificial intelligence (AI model)",
+  "Con la <b>llave del modelo de IA</b> configurada en Configuración (solo superadministrador), la IA funciona al 100%: genera recomendaciones de adopción, responde en el chat con contexto del sistema, enriquece señales y mejora notas del equipo. Sin llave, el sistema sigue operando con datos del escaneo y respuestas preliminares.": "With the <b>AI model key</b> set up in Settings (superadministrator only), the AI works at 100%: it generates adoption recommendations, answers in the chat with context from the system, enriches signals and improves team notes. Without a key, the system keeps operating with scanning data and preliminary answers.",
 };
