@@ -5,7 +5,7 @@ import { useToast } from "../components/Toast";
 import { PageHeader, Card } from "../components/Card";
 import { GLOSSARY } from "../constants/glossary";
 import Badge from "../components/Badge";
-import { Input, Select } from "../components/Field";
+import { Input, Select, Textarea } from "../components/Field";
 import Button from "../components/Button";
 import Icon from "../components/Icon";
 import Modal from "../components/Modal";
@@ -17,7 +17,9 @@ import SafeAvatar from "../components/SafeAvatar";
 import PasswordField from "../components/PasswordField";
 import { passwordRules, RuleList } from "../components/ChangePasswordForm";
 import { LoadingBlock } from "../components/Spinner";
-import { t, tr, ts, intlLocale } from "../i18n";
+import { fmtDate, fmtDateTime, parseDate, t, tr, ts, intlLocale } from "../i18n";
+import { downloadFromApi } from "../utils/download";
+import "./users.css";
 
 const HELP = {
   total: t("Todas las cuentas registradas, activas o no."),
@@ -26,22 +28,145 @@ const HELP = {
   locked: t("Cuentas bloqueadas temporalmente por intentos fallidos de contraseña. Puede desbloquearlas."),
   nopassword: t("Cuentas sin contraseña (creadas con Google o con el acceso de desarrollo). En producción no podrán entrar hasta que les asigne una contraseña temporal."),
   lastLogin: t("Último inicio de sesión exitoso registrado."),
+  dormant: t("Cuentas activas que no han ingresado en 90 días o más. Conviene desactivarlas: una cuenta sin uso es un acceso abierto que nadie vigila."),
   role: t("El perfil define qué módulos puede usar y qué criterios de la matriz P1-P6 puede calificar."),
 };
 
 function isLocked(u) {
-  return Boolean(u.locked_until && new Date(u.locked_until) > new Date());
+  const until = parseDate(u.locked_until);
+  return Boolean(until && until > new Date());
 }
 
 function relativeTime(iso) {
-  if (!iso) return t("Nunca");
-  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+  const when = parseDate(iso);
+  if (!when) return t("Nunca");
+  const diff = (Date.now() - when.getTime()) / 1000;
   if (diff < 60) return t("Hace un momento");
   if (diff < 3600) return t("Hace {n} min", { n: Math.floor(diff / 60) });
   if (diff < 86400) return t("Hace {n} h", { n: Math.floor(diff / 3600) });
   const days = Math.floor(diff / 86400);
   if (days < 30) return days === 1 ? t("Hace {n} día", { n: days }) : t("Hace {n} días", { n: days });
-  return new Date(iso).toLocaleDateString(intlLocale());
+  return when.toLocaleDateString(intlLocale());
+}
+
+const DORMANT_DAYS = 90;
+
+function isDormant(u) {
+  if (!u.is_active) return false;
+  const last = parseDate(u.last_login) || parseDate(u.created_at);
+  return Boolean(last) && Date.now() - last.getTime() > DORMANT_DAYS * 86400000;
+}
+
+/** Historia de la cuenta y lo último que hizo la persona. */
+function UserDetailModal({ user, me, onClose, onChanged }) {
+  const toast = useToast();
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    let alive = true;
+    setData(null);
+    setFailed(false);
+    api
+      .get(`/users/${user.id}/overview`)
+      .then(({ data: res }) => alive && setData(res))
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [user]);
+
+  if (!user) return null;
+  const self = user.id === me?.id;
+
+  const closeSessions = async () => {
+    setClosing(true);
+    try {
+      await api.post(`/users/${user.id}/logout`);
+      toast.success(t("Sesiones de {name} cerradas: tendrá que ingresar de nuevo.", { name: user.name }));
+      onChanged();
+      const { data: res } = await api.get(`/users/${user.id}/overview`);
+      setData(res);
+    } catch (e) {
+      toast.error(apiError(e, t("No se pudieron cerrar las sesiones")));
+    } finally {
+      setClosing(false);
+    }
+  };
+
+  return (
+    <Modal open onClose={onClose} title={t("Detalle de {name}", { name: user.name })} width={680}>
+      {failed ? (
+        <p style={{ color: "#B91C1C", fontSize: 14 }}>{t("No se pudo cargar el detalle de la cuenta.")}</p>
+      ) : !data ? (
+        <LoadingBlock label={t("Cargando el detalle...")} />
+      ) : (
+        <div data-testid="user-detail">
+          <div className="us-facts">
+            <div>
+              <span>{t("Último acceso")}</span>
+              <strong>{data.user.last_login ? fmtDateTime(data.user.last_login) : t("Nunca")}</strong>
+            </div>
+            <div>
+              <span>{t("Acciones en 30 días")}</span>
+              <strong>{data.actions_30d}</strong>
+            </div>
+            <div className={data.failed_logins_30d ? "is-warn" : ""}>
+              <span>{t("Intentos fallidos en 30 días")}</span>
+              <strong>{data.failed_logins_30d}</strong>
+            </div>
+            <div>
+              <span>{t("Cuenta creada")}</span>
+              <strong>{fmtDate(data.user.created_at)}</strong>
+            </div>
+          </div>
+
+          <div className="us-detail-actions">
+            <Tooltip text={self ? t("Para cerrar su propia sesión use «Cerrar sesión» en el menú.") : t("La persona tendrá que ingresar de nuevo. No cambia su contraseña.")}>
+              <Button size="sm" variant="outline" onClick={closeSessions} loading={closing} disabled={self} data-testid="user-close-sessions">
+                {t("Cerrar sus sesiones abiertas")}
+              </Button>
+            </Tooltip>
+          </div>
+
+          <h4 className="us-h">{t("Historia de la cuenta")}</h4>
+          {data.history.length === 0 ? (
+            <p className="us-empty">{t("Sin eventos registrados. Las cuentas anteriores a esta versión no tienen historia guardada.")}</p>
+          ) : (
+            <ol className="us-timeline" data-testid="user-history">
+              {data.history.map((ev, i) => (
+                <li key={`${ev.at}-${i}`} className={`is-${ev.kind}`}>
+                  <strong>{ts(ev.label)}</strong>
+                  <span>
+                    {fmtDateTime(ev.at)}
+                    {ev.by ? ` · ${ev.by}` : ""}
+                  </span>
+                  {ev.detail && <p>{ts(ev.detail)}</p>}
+                </li>
+              ))}
+            </ol>
+          )}
+
+          <h4 className="us-h">{t("Lo último que hizo")}</h4>
+          {data.recent.length === 0 ? (
+            <p className="us-empty">{t("No hay acciones recientes de esta persona en la bitácora.")}</p>
+          ) : (
+            <ol className="us-recent" data-testid="user-recent">
+              {data.recent.map((a, i) => (
+                <li key={`${a.at}-${i}`}>
+                  <strong>{ts(a.label)}</strong>
+                  {a.name && <span>{a.name}</span>}
+                  <small>{fmtDateTime(a.at)}</small>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
 }
 
 async function copyText(text) {
@@ -136,9 +261,11 @@ function UserFormModal({ open, mode, initial, roles, me, minLength, onClose, onS
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [reason, setReason] = useState("");
 
   useEffect(() => {
     if (!open) return;
+    setReason("");
     setEmail(initial?.email || "");
     setName(initial?.name || "");
     setRole(initial?.role || "evaluador_tecnico");
@@ -175,6 +302,7 @@ function UserFormModal({ open, mode, initial, roles, me, minLength, onClose, onS
         if (!self) {
           body.role = role;
           body.is_active = active;
+          if (reason.trim()) body.reason = reason.trim();
         }
         const { data } = await api.put(`/users/${initial.id}`, body);
         toast.success(t("{name}: cambios guardados", { name: data.name }));
@@ -252,6 +380,18 @@ function UserFormModal({ open, mode, initial, roles, me, minLength, onClose, onS
             {t("Cuenta activa")}
             <InfoTip text={t("Una cuenta inactiva no puede iniciar sesión y sus sesiones abiertas se cierran de inmediato. Su historia se conserva.")} />
           </label>
+        )}
+
+        {editing && !self && (role !== initial?.role || active !== initial?.is_active) && (
+          <Input
+            id="user-reason"
+            label={t("Motivo del cambio (opcional)")}
+            hint={t("Queda en la historia de la cuenta junto al cambio de perfil o de estado.")}
+            maxLength={500}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder={t("Por ejemplo: cambio de equipo, fin de contrato")}
+          />
         )}
 
         {!editing && (
@@ -347,6 +487,22 @@ export default function Users() {
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showMatrix, setShowMatrix] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const [sort, setSort] = useState("recientes");
+  const [reason, setReason] = useState("");
+  const [exporting, setExporting] = useState(false);
+
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      await downloadFromApi(api, "/users/export", "usuarios_y_perfiles.csv");
+      toast.success(t("Listado descargado. La descarga quedó en la bitácora."));
+    } catch (e) {
+      toast.error(apiError(e, t("No se pudo descargar el listado")));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -373,9 +529,17 @@ export default function Users() {
       inactive: users.filter((u) => !u.is_active).length,
       locked: users.filter(isLocked).length,
       nopassword: users.filter((u) => !u.has_password).length,
+      dormant: users.filter(isDormant).length,
     }),
     [users]
   );
+  const byRole = useMemo(() => {
+    const out = {};
+    users.forEach((u) => {
+      out[u.role] = (out[u.role] || 0) + 1;
+    });
+    return out;
+  }, [users]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -386,9 +550,19 @@ export default function Users() {
       if (stateFilter === "inactive" && u.is_active) return false;
       if (stateFilter === "locked" && !isLocked(u)) return false;
       if (stateFilter === "nopassword" && u.has_password) return false;
+      if (stateFilter === "dormant" && !isDormant(u)) return false;
       return true;
     });
   }, [users, query, roleFilter, stateFilter]);
+  const sorted = useMemo(() => {
+    const list = [...visible];
+    const time = (v) => parseDate(v)?.getTime() || 0;
+    if (sort === "nombre") list.sort((a, b) => (a.name || "").localeCompare(b.name || "", intlLocale()));
+    else if (sort === "acceso") list.sort((a, b) => time(b.last_login) - time(a.last_login));
+    else if (sort === "sin_uso") list.sort((a, b) => time(a.last_login) - time(b.last_login));
+    else if (sort === "actividad") list.sort((a, b) => (b.actions_30d || 0) - (a.actions_30d || 0));
+    return list;
+  }, [visible, sort]);
 
   const filtersActive = Boolean(query || roleFilter || stateFilter);
 
@@ -401,7 +575,7 @@ export default function Users() {
         const { data } = await api.post(`/users/${u.id}/reset-password`);
         setCredential({ title: t("Contraseña restablecida"), user: data.user, password: data.temporary_password });
       } else if (kind === "toggle") {
-        await api.put(`/users/${u.id}`, { is_active: !u.is_active });
+        await api.put(`/users/${u.id}`, { is_active: !u.is_active, reason: u.is_active ? reason.trim() : "" });
         toast.success(u.is_active ? t("{name} fue desactivado", { name: u.name }) : t("{name} fue activado", { name: u.name }));
       } else if (kind === "delete") {
         await api.delete(`/users/${u.id}`);
@@ -472,7 +646,9 @@ export default function Users() {
     ["inactive", t("Inactivas"), counts.inactive, HELP.inactive],
     ["locked", t("Bloqueadas"), counts.locked, HELP.locked],
     ["nopassword", t("Sin contraseña"), counts.nopassword, HELP.nopassword],
+    ["dormant", t("Sin uso (90 días)"), counts.dormant, HELP.dormant],
   ];
+  const deactivating = Boolean(confirm && confirm.kind === "toggle" && confirm.user.is_active);
 
   return (
     <div>
@@ -481,9 +657,16 @@ export default function Users() {
         titleHint={GLOSSARY.rbac}
         subtitle={t("Cree las cuentas del equipo, asigne su perfil y administre el acceso. Cada cambio queda registrado en la bitácora con su autor.")}
         actions={
-          <Button onClick={() => setForm({ open: true, mode: "create", initial: null })}>
-            <Icon name="plus" size={16} /> {t("Nuevo usuario")}
-          </Button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Tooltip text={t("Descarga todas las cuentas en CSV, sin contraseñas. Queda en la bitácora.")}>
+              <Button variant="secondary" onClick={exportCsv} loading={exporting} data-testid="users-export">
+                <Icon name="doc" size={16} /> {t("Descargar CSV")}
+              </Button>
+            </Tooltip>
+            <Button onClick={() => setForm({ open: true, mode: "create", initial: null })}>
+              <Icon name="plus" size={16} /> {t("Nuevo usuario")}
+            </Button>
+          </div>
         }
       />
 
@@ -505,7 +688,7 @@ export default function Users() {
               aria-pressed={stateFilter === key}
               title={t("Filtrar: {label}", { label })}
             >
-              <span className="users-kpi-value" style={key === "locked" && value ? { color: "#B91C1C" } : key === "nopassword" && value ? { color: "#B45309" } : undefined}>
+              <span className="users-kpi-value" style={key === "locked" && value ? { color: "#B91C1C" } : (key === "nopassword" || key === "dormant") && value ? { color: "#B45309" } : undefined}>
                 {value}
               </span>
               <span className="users-kpi-label">{label}</span>
@@ -514,6 +697,21 @@ export default function Users() {
               <InfoTip text={tip} label={t("Qué significa {label}", { label })} position="bottom" />
             </span>
           </div>
+        ))}
+      </div>
+
+      <div className="us-roles" role="group" aria-label={t("Cuentas por perfil")} data-testid="users-by-role">
+        {roles.map((r) => (
+          <button
+            key={r.code}
+            type="button"
+            className={`us-role${roleFilter === r.code ? " is-active" : ""}`}
+            aria-pressed={roleFilter === r.code}
+            onClick={() => setRoleFilter(roleFilter === r.code ? "" : r.code)}
+            data-testid={`users-role-${r.code}`}
+          >
+            {ts(r.label)} <span>{byRole[r.code] || 0}</span>
+          </button>
         ))}
       </div>
 
@@ -546,6 +744,16 @@ export default function Users() {
               <option value="inactive">{t("Inactivas")}</option>
               <option value="locked">{t("Bloqueadas")}</option>
               <option value="nopassword">{t("Sin contraseña")}</option>
+              <option value="dormant">{t("Sin uso (90 días)")}</option>
+            </Select>
+          </div>
+          <div style={{ flex: "0 1 210px" }}>
+            <Select id="users-sort" label={t("Ordenar por")} value={sort} onChange={(e) => setSort(e.target.value)}>
+              <option value="recientes">{t("Creadas recientemente")}</option>
+              <option value="nombre">{t("Nombre")}</option>
+              <option value="acceso">{t("Último acceso, reciente primero")}</option>
+              <option value="sin_uso">{t("Más tiempo sin ingresar")}</option>
+              <option value="actividad">{t("Más actividad en 30 días")}</option>
             </Select>
           </div>
           {filtersActive && (
@@ -588,7 +796,7 @@ export default function Users() {
                   </td>
                 </tr>
               )}
-              {visible.map((u) => {
+              {sorted.map((u) => {
                 const self = u.id === me?.id;
                 const locked = isLocked(u);
                 const neverUsed = !u.last_login;
@@ -613,8 +821,13 @@ export default function Users() {
                                 <span tabIndex={0}><Badge tone="warning">{t("Sin contraseña")}</Badge></span>
                               </Tooltip>
                             )}
+                            {isDormant(u) && (
+                              <Tooltip text={HELP.dormant}>
+                                <span tabIndex={0}><Badge tone="warning">{t("Sin uso")}</Badge></span>
+                              </Tooltip>
+                            )}
                             {locked && (
-                              <Tooltip text={t("Bloqueada hasta {hora} por intentos fallidos.", { hora: new Date(u.locked_until).toLocaleTimeString(intlLocale()) })}>
+                              <Tooltip text={t("Bloqueada hasta {hora} por intentos fallidos.", { hora: parseDate(u.locked_until)?.toLocaleTimeString(intlLocale()) || "" })}>
                                 <span tabIndex={0}><Badge tone="error">{t("Bloqueada")}</Badge></span>
                               </Tooltip>
                             )}
@@ -632,12 +845,18 @@ export default function Users() {
                       <Badge tone={u.is_active ? "ok" : "error"}>{u.is_active ? t("Activa") : t("Inactiva")}</Badge>
                     </td>
                     <td data-label={t("Último acceso")} className="users-col-when" style={{ color: "#64748B", fontSize: 13 }}>
-                      <Tooltip text={u.last_login ? new Date(u.last_login).toLocaleString(intlLocale()) : t("Nunca ha iniciado sesión.")}>
+                      <Tooltip text={u.last_login ? fmtDateTime(u.last_login) : t("Nunca ha iniciado sesión.")}>
                         <span tabIndex={0}>{relativeTime(u.last_login)}</span>
                       </Tooltip>
+                      <div className="us-actions-30d">{t("{n} acción(es) en 30 días", { n: u.actions_30d || 0 })}</div>
                     </td>
                     <td data-label={t("Acciones")}>
                       <div className="users-actions">
+                        <Tooltip text={t("Historia de la cuenta, lo último que hizo y cierre de sesiones.")}>
+                          <Button size="sm" variant="outline" onClick={() => setDetail(u)} aria-label={t("Ver detalle de {email}", { email: u.email })} data-testid={`user-detail-${u.email}`}>
+                            {t("Detalle")}
+                          </Button>
+                        </Tooltip>
                         <Tooltip text={t("Cambiar nombre, perfil o estado de la cuenta.")}>
                           <Button size="sm" variant="secondary" onClick={() => setForm({ open: true, mode: "edit", initial: u })} aria-label={t("Editar {name}", { name: u.email })}>
                             {t("Editar")}
@@ -660,7 +879,10 @@ export default function Users() {
                             size="sm"
                             variant={u.is_active ? "secondary" : "success"}
                             disabled={self}
-                            onClick={() => setConfirm({ kind: "toggle", user: u })}
+                            onClick={() => {
+                              setReason("");
+                              setConfirm({ kind: "toggle", user: u });
+                            }}
                             aria-label={u.is_active ? t("Desactivar {email}", { email: u.email }) : t("Activar {email}", { email: u.email })}
                           >
                             {u.is_active ? t("Desactivar") : t("Activar")}
@@ -739,8 +961,34 @@ export default function Users() {
 
       <CredentialModal data={credential} onClose={() => setCredential(null)} />
 
+      <UserDetailModal user={detail} me={me} onClose={() => setDetail(null)} onChanged={load} />
+
+      <Modal
+        open={deactivating}
+        onClose={() => setConfirm(null)}
+        title={t("Desactivar cuenta")}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirm(null)} disabled={busy}>{t("Cancelar")}</Button>
+            <Button variant="danger" onClick={runConfirmed} loading={busy} data-testid="user-deactivate-confirm">{t("Desactivar")}</Button>
+          </>
+        }
+      >
+        <p style={{ fontSize: 14, color: "#475569", marginBottom: 12 }}>{deactivating ? confirmCopy?.message : ""}</p>
+        <Textarea
+          id="user-deactivate-reason"
+          label={t("Motivo (opcional)")}
+          hint={t("Queda en la historia de la cuenta: sirve para saber después por qué se retiró el acceso.")}
+          rows={2}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder={t("Por ejemplo: fin de contrato")}
+        />
+      </Modal>
+
       <ConfirmDialog
-        open={Boolean(confirm)}
+        open={Boolean(confirm) && !deactivating}
         onClose={() => setConfirm(null)}
         onConfirm={runConfirmed}
         loading={busy}

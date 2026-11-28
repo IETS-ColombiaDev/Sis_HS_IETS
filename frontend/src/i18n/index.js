@@ -207,6 +207,11 @@ function asDate(value) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/** La fecha que envía el servidor como `Date` (sin zona = UTC), o `null` si no es válida. */
+export function parseDate(value) {
+  return asDate(value);
+}
+
 /** Fecha y hora en el formato de la región. `fallback` cuando no hay valor. */
 export function fmtDateTime(value, options, fallback = "-") {
   const d = asDate(value);
