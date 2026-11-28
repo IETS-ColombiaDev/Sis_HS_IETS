@@ -273,6 +273,18 @@ def render_public_fiche_html(data: dict) -> str:
         f"<li><a href='https://clinicaltrials.gov/study/{escape(n)}'>{escape(n)}</a></li>"
         for n in data.get("nct_ids") or []
     )
+    published = data.get("published_at")
+    meta = " · ".join(
+        part
+        for part in (
+            data.get("cluster") or "",
+            data.get("tech_type") or "",
+            data.get("phase_label") or "",
+            data.get("ttm_band_label") or "",
+            f"Publicada el {published.strftime('%d/%m/%Y')}" if hasattr(published, "strftime") else "",
+        )
+        if part
+    )
     return f"""<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -293,7 +305,7 @@ def render_public_fiche_html(data: dict) -> str:
     <header>
       <div class="kicker">Ficha pública · Escaneo de horizonte IETS</div>
       <h1>{escape(data.get("title") or "")}</h1>
-      <p>{escape(data.get("ttm_band_label") or "")} · {escape(data.get("cluster") or "")}</p>
+      <p>{escape(meta)}</p>
     </header>
     {''.join(blocks)}
     <h2>Ensayos clínicos asociados</h2>

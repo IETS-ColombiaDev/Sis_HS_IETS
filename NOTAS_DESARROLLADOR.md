@@ -1601,3 +1601,36 @@ e impresión. `Evaluation.jsx` muestra apertura del enlace, declinación y motiv
 - No hay correo a la coordinación cuando el revisor entrega o declina, ni al revisor cuando le responden.
 - El portal no tiene límite de peticiones por dirección; solo el tope de 200 observaciones por invitación.
 - No se puede reenviar ni extender una invitación vencida: hay que invitar de nuevo.
+
+## Páginas públicas robustas: búsqueda, conteos, descarga y estadísticas (28-11-2026, versión 7.23.0)
+
+**Por qué.** El buscador público exigía tildes exactas, perdía la búsqueda al recargar y mostraba poco de cada ficha.
+El tope de consultas usaba la IP del proxy, así que en producción todos los visitantes compartían un solo cupo de 40
+consultas por minuto.
+
+**Servidor** (`strategy_service.py`, `routers/public_catalog.py`; sin migración).
+
+- `_public_rows` busca en Python con `_plain`: cada palabra (hasta `PUBLIC_MAX_TERMS`) debe estar en nombre, DCI,
+  título, indicación, fabricante, NCT o clúster. Primero deja la publicación más reciente de cada tecnología.
+- `_public_item` arma el elemento de lista (clúster, tipo, `phase_code`, `phase_label`, extracto de la indicación);
+  lo comparten la lista, `recent` de las estadísticas y la ficha.
+- `search_public_fiches(sort=)`: `recientes`, `antiguos`, `nombre` (`PUBLIC_SORTS`; otro valor da 422).
+- `public_fiche_filters` agrega `count` por opción y `year_counts`.
+- `public_stats` agrega `by_type`, `by_phase`, `by_year`, `last_published_at`, `recent`; `by_cluster` lleva `id`.
+- `public_fiche` agrega tipo, fase, `product_level_label`, `version_label`, `related` y ordena el cuerpo según
+  `FIELD_LABELS`. `PublicFicheOut` hereda de `PublicFicheListItem`.
+- `GET /api/public/technologies/export` (antes de `/{technology_id}`): CSV con los filtros aplicados.
+- `_rate_limit` usa `submissions._client_ip` (IP real detrás del proxy), cupo de 90 por minuto, cupo aparte de 10
+  para descargas, cabecera `Retry-After` y limpieza del registro. Estadísticas y filtros salen con `Cache-Control`.
+
+**Interfaz.** `PublicCatalog.jsx` (estado en `useSearchParams`: `q`, `cluster_id`, `tech_type_id`, `phase`, `year`,
+`sort`, `pagina`), `PublicFiche.jsx`, `PublicStats.jsx` y `pages/public.css` (prefijo `pb-`).
+
+**Pruebas.** `tests/test_paginas_publicas.py` (7), `e2e/paginas_publicas.spec.js` (1) y `e2e/crud_public.spec.js`
+actualizada con las llaves nuevas.
+
+**Pendientes.**
+
+- La búsqueda carga todas las fichas públicas en memoria; alcanza para cientos, no para decenas de miles.
+- Las páginas públicas no tienen metadatos para buscadores ni mapa del sitio.
+- El tope de consultas vive en memoria de un solo proceso.

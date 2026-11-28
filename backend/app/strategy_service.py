@@ -1073,27 +1073,40 @@ def _public_doc_filter():
 
 
 def public_stats(db: Session) -> dict:
-    public_ids = (
-        db.query(EvaluationDoc.technology_id)
-        .filter(*_public_doc_filter())
-        .distinct()
-        .subquery()
-    )
-    published = db.query(func.count()).select_from(public_ids).scalar() or 0
+    rows = _public_rows(db)
     cycles = db.query(func.count(Cycle.id)).filter(Cycle.is_historic == False).scalar() or 0  # noqa: E712
-    by_cluster = (
-        db.query(Cluster.name, func.count(Technology.id))
-        .select_from(Technology)
-        .join(public_ids, public_ids.c.technology_id == Technology.id)
-        .outerjoin(Cluster, Cluster.id == Technology.cluster_id)
-        .group_by(Cluster.name)
-        .all()
-    )
-    items = [{"label": name or "Sin clúster", "value": int(n)} for name, n in by_cluster]
+    clusters, types = _public_names(db, rows)
+
+    def tally(values) -> dict:
+        out: dict = {}
+        for value in values:
+            out[value] = out.get(value, 0) + 1
+        return out
+
+    by_cluster = tally(tech.cluster_id or 0 for _doc, tech in rows)
+    by_type = tally(tech.tech_type_id or 0 for _doc, tech in rows)
+    by_phase = tally(_phase_bucket(tech.development_phase or "") for _doc, tech in rows)
+    by_year = tally(doc.published_at.year for doc, _tech in rows if doc.published_at)
+    dates = [doc.published_at for doc, _tech in rows if doc.published_at]
+    cluster_items = [
+        {"id": cid or None, "label": clusters.get(cid) or "Sin clúster", "value": n} for cid, n in by_cluster.items()
+    ]
+    type_items = [
+        {"id": tid or None, "label": types.get(tid) or "Sin tipo de tecnología", "value": n} for tid, n in by_type.items()
+    ]
     return {
-        "published": int(published),
+        "published": len(rows),
         "cycles": cycles,
-        "by_cluster": sorted(items, key=lambda i: (-i["value"], i["label"])),
+        "by_cluster": sorted(cluster_items, key=lambda i: (-i["value"], i["label"])),
+        "by_type": sorted(type_items, key=lambda i: (-i["value"], i["label"])),
+        "by_phase": [
+            {"code": code, "label": label, "value": by_phase[code]}
+            for code, label in PUBLIC_PHASE_LABELS.items()
+            if code in by_phase
+        ],
+        "by_year": [{"year": year, "value": by_year[year]} for year in sorted(by_year)],
+        "last_published_at": max(dates) if dates else None,
+        "recent": [_public_item(doc, tech, clusters, types) for doc, tech in rows[:PUBLIC_RECENT]],
     }
 
 
@@ -1110,10 +1123,59 @@ PUBLIC_PHASE_LABELS = {
     "autorizada": "Autorizada",
     "sin_fase": "Sin fase declarada",
 }
+PUBLIC_SORTS = ("recientes", "antiguos", "nombre")
+PUBLIC_RECENT = 5
+PUBLIC_RELATED = 5
+PUBLIC_EXCERPT = 220
+PUBLIC_MAX_TERMS = 8
+
+
+def _public_names(db: Session, rows: list[tuple]) -> tuple[dict, dict]:
+    """Nombres de cluster y de tipologia de las fichas dadas."""
+    cluster_ids = {tech.cluster_id for _doc, tech in rows if tech.cluster_id}
+    type_ids = {tech.tech_type_id for _doc, tech in rows if tech.tech_type_id}
+    clusters = (
+        {c.id: c.name for c in db.query(Cluster).filter(Cluster.id.in_(cluster_ids)).all()} if cluster_ids else {}
+    )
+    types = {t.id: t.name for t in db.query(TechType).filter(TechType.id.in_(type_ids)).all()} if type_ids else {}
+    return clusters, types
+
+
+def _excerpt(text: str, size: int = PUBLIC_EXCERPT) -> str:
+    text = " ".join((text or "").split())
+    if len(text) <= size:
+        return text
+    return text[:size].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
+
+
+def _public_item(doc: EvaluationDoc, tech: Technology, clusters: dict, types: dict) -> dict:
+    code = _phase_bucket(tech.development_phase or "")
+    return {
+        "id": tech.id,
+        "doc_id": doc.id,
+        "title": doc.title or _tech_name(tech),
+        "commercial_name": tech.commercial_name,
+        "inn_name": tech.inn_name,
+        "nct_ids": list(tech.nct_ids or []),
+        "product_level": doc.product_level,
+        "published_at": doc.published_at,
+        "development_phase": tech.development_phase or "",
+        "phase_code": code,
+        "phase_label": PUBLIC_PHASE_LABELS[code],
+        "cluster_id": tech.cluster_id,
+        "cluster": clusters.get(tech.cluster_id, ""),
+        "tech_type_id": tech.tech_type_id,
+        "tech_type": types.get(tech.tech_type_id, ""),
+        "indication": _excerpt(tech.indication or ""),
+    }
 
 
 def _public_rows(db: Session, *, q: str = "", cluster_id: int | None = None) -> list[tuple]:
-    """(documento, tecnologia) de cada ficha publica, la publicacion mas reciente primero."""
+    """(documento, tecnologia) de cada ficha publica, la publicacion mas reciente primero.
+
+    El texto se busca sin tildes ni mayusculas y cada palabra debe aparecer en
+    nombre, DCI, titulo, indicacion, fabricante, ensayo (NCT) o cluster.
+    """
     query = (
         db.query(EvaluationDoc, Technology)
         .join(Technology, Technology.id == EvaluationDoc.technology_id)
@@ -1121,24 +1183,54 @@ def _public_rows(db: Session, *, q: str = "", cluster_id: int | None = None) -> 
     )
     if cluster_id:
         query = query.filter(Technology.cluster_id == cluster_id)
-    q = (q or "").strip()[:80]
-    if q:
-        like = f"%{q}%"
-        query = query.filter(
-            or_(
-                Technology.commercial_name.ilike(like),
-                Technology.inn_name.ilike(like),
-                EvaluationDoc.title.ilike(like),
-                Technology.indication.ilike(like),
-            )
-        )
     rows: list[tuple] = []
     seen: set[int] = set()
-    for doc, tech in query.order_by(EvaluationDoc.published_at.desc()).all():
+    for doc, tech in query.order_by(EvaluationDoc.published_at.desc(), EvaluationDoc.id.desc()).all():
         if tech.id in seen:
             continue
         seen.add(tech.id)
         rows.append((doc, tech))
+    terms = [_plain(term) for term in (q or "").strip()[:80].split()][:PUBLIC_MAX_TERMS]
+    if not terms:
+        return rows
+    clusters, _types = _public_names(db, rows)
+    out = []
+    for doc, tech in rows:
+        haystack = _plain(
+            " ".join(
+                [
+                    tech.commercial_name or "",
+                    tech.inn_name or "",
+                    doc.title or "",
+                    tech.indication or "",
+                    tech.manufacturer or "",
+                    " ".join(tech.nct_ids or []),
+                    clusters.get(tech.cluster_id, ""),
+                ]
+            )
+        )
+        if all(term in haystack for term in terms):
+            out.append((doc, tech))
+    return out
+
+
+def _public_filtered(
+    db: Session, *, q: str, cluster_id: int | None, tech_type_id: int | None, phase: str, year: int | None, sort: str
+) -> list[tuple]:
+    phase = (phase or "").strip().lower()
+    rows = []
+    for doc, tech in _public_rows(db, q=q, cluster_id=cluster_id):
+        if tech_type_id and tech.tech_type_id != tech_type_id:
+            continue
+        if phase and _phase_bucket(tech.development_phase or "") != phase:
+            continue
+        if year and (doc.published_at is None or doc.published_at.year != year):
+            continue
+        rows.append((doc, tech))
+    if sort == "antiguos":
+        rows.reverse()
+    elif sort == "nombre":
+        rows.sort(key=lambda pair: _plain(pair[0].title or _tech_name(pair[1])))
     return rows
 
 
@@ -1150,6 +1242,7 @@ def search_public_fiches(
     tech_type_id: int | None = None,
     phase: str = "",
     year: int | None = None,
+    sort: str = "recientes",
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[dict], int]:
@@ -1158,36 +1251,47 @@ def search_public_fiches(
     Filtra por texto, cluster, tipologia, fase de desarrollo y ano de
     publicacion. Solo ve fichas publicadas y no confidenciales.
     """
-    phase = (phase or "").strip().lower()
-    rows = []
-    for doc, tech in _public_rows(db, q=q, cluster_id=cluster_id):
-        if tech_type_id and tech.tech_type_id != tech_type_id:
-            continue
-        if phase and _phase_bucket(tech.development_phase or "") != phase:
-            continue
-        if year and (doc.published_at is None or doc.published_at.year != year):
-            continue
-        rows.append((doc, tech))
+    rows = _public_filtered(
+        db, q=q, cluster_id=cluster_id, tech_type_id=tech_type_id, phase=phase, year=year, sort=sort
+    )
     total = len(rows)
     cap = max(1, min(int(limit or 50), 50))
     start = max(0, int(offset or 0))
-    items = [
-        {
-            "id": tech.id,
-            "doc_id": doc.id,
-            "title": doc.title or _tech_name(tech),
-            "commercial_name": tech.commercial_name,
-            "inn_name": tech.inn_name,
-            "nct_ids": list(tech.nct_ids or []),
-            "product_level": doc.product_level,
-            "published_at": doc.published_at,
-            "development_phase": tech.development_phase or "",
-            "cluster_id": tech.cluster_id,
-            "tech_type_id": tech.tech_type_id,
-        }
-        for doc, tech in rows[start : start + cap]
-    ]
-    return items, total
+    page = rows[start : start + cap]
+    clusters, types = _public_names(db, page)
+    return [_public_item(doc, tech, clusters, types) for doc, tech in page], total
+
+
+PUBLIC_EXPORT_HEADERS = (
+    "Título", "Nombre comercial", "Denominación común internacional", "Clúster", "Tipo de tecnología",
+    "Fase de desarrollo", "Ensayos clínicos", "Publicada el", "Enlace",
+)
+
+
+def public_export_rows(db: Session, base_url: str = "", **filters) -> list[list]:
+    """Filas del catalogo publico para descargar: los mismos datos que muestra la lista."""
+    rows = _public_filtered(
+        db,
+        q=filters.get("q", ""),
+        cluster_id=filters.get("cluster_id"),
+        tech_type_id=filters.get("tech_type_id"),
+        phase=filters.get("phase", ""),
+        year=filters.get("year"),
+        sort=filters.get("sort", "recientes"),
+    )
+    clusters, types = _public_names(db, rows)
+    out = []
+    for doc, tech in rows:
+        item = _public_item(doc, tech, clusters, types)
+        day = _local_date(doc.published_at)
+        out.append(
+            [
+                item["title"], item["commercial_name"], item["inn_name"], item["cluster"], item["tech_type"],
+                item["phase_label"], ", ".join(item["nct_ids"]), day.isoformat() if day else "",
+                f"{base_url}/expedientes/{tech.id}",
+            ]
+        )
+    return out
 
 
 def list_public_fiches(
@@ -1197,23 +1301,38 @@ def list_public_fiches(
 
 
 def public_fiche_filters(db: Session) -> dict:
-    """Opciones del buscador publico: solo las que tienen al menos una ficha visible."""
+    """Opciones del buscador publico: solo las que tienen al menos una ficha visible, con su conteo."""
     rows = _public_rows(db)
-    clusters = {tech.cluster_id for _doc, tech in rows if tech.cluster_id}
-    types = {tech.tech_type_id for _doc, tech in rows if tech.tech_type_id}
-    phases = {_phase_bucket(tech.development_phase or "") for _doc, tech in rows}
-    years = sorted({doc.published_at.year for doc, _tech in rows if doc.published_at}, reverse=True)
+    clusters, types = _public_names(db, rows)
+    by_cluster: dict = {}
+    by_type: dict = {}
+    by_phase: dict = {}
+    by_year: dict = {}
+    for doc, tech in rows:
+        if tech.cluster_id:
+            by_cluster[tech.cluster_id] = by_cluster.get(tech.cluster_id, 0) + 1
+        if tech.tech_type_id:
+            by_type[tech.tech_type_id] = by_type.get(tech.tech_type_id, 0) + 1
+        code = _phase_bucket(tech.development_phase or "")
+        by_phase[code] = by_phase.get(code, 0) + 1
+        if doc.published_at:
+            by_year[doc.published_at.year] = by_year.get(doc.published_at.year, 0) + 1
     return {
-        "clusters": [
-            {"id": c.id, "name": c.name}
-            for c in db.query(Cluster).filter(Cluster.id.in_(clusters)).order_by(Cluster.name).all()
-        ] if clusters else [],
-        "tech_types": [
-            {"id": t.id, "name": t.name}
-            for t in db.query(TechType).filter(TechType.id.in_(types)).order_by(TechType.name).all()
-        ] if types else [],
-        "phases": [{"code": code, "name": name} for code, name in PUBLIC_PHASE_LABELS.items() if code in phases],
-        "years": years,
+        "clusters": sorted(
+            ({"id": cid, "name": clusters.get(cid, ""), "count": n} for cid, n in by_cluster.items()),
+            key=lambda c: c["name"],
+        ),
+        "tech_types": sorted(
+            ({"id": tid, "name": types.get(tid, ""), "count": n} for tid, n in by_type.items()),
+            key=lambda t: t["name"],
+        ),
+        "phases": [
+            {"code": code, "name": name, "count": by_phase[code]}
+            for code, name in PUBLIC_PHASE_LABELS.items()
+            if code in by_phase
+        ],
+        "years": sorted(by_year, reverse=True),
+        "year_counts": {str(year): n for year, n in by_year.items()},
         "total": len(rows),
     }
 
@@ -1232,32 +1351,38 @@ def public_fiche(db: Session, technology_id: int) -> dict:
             EvaluationDoc.status == "publicado",
             EvaluationDoc.confidential == False,  # noqa: E712
         )
-        .order_by(EvaluationDoc.published_at.desc())
+        .order_by(EvaluationDoc.published_at.desc(), EvaluationDoc.id.desc())
         .first()
     )
     tech = db.get(Technology, technology_id)
     if doc is None or tech is None:
         raise StrategyRuleError("Ficha pública no disponible.")
     calc = ttm.compute_for(db, tech)
-    cluster = db.get(Cluster, tech.cluster_id) if tech.cluster_id else None
-    from .evaluation import FIELD_LABELS
+    from .evaluation import FIELD_LABELS, PRODUCT_LEVEL_LABELS
 
+    siblings = [
+        pair for pair in _public_rows(db, cluster_id=tech.cluster_id) if pair[1].id != tech.id
+    ] if tech.cluster_id else []
+    related = siblings[:PUBLIC_RELATED]
+    clusters, types = _public_names(db, [(doc, tech)] + related)
+    item = _public_item(doc, tech, clusters, types)
     body = sanitize_public_body(doc)
+    ordered = {key: body[key] for key in FIELD_LABELS if key in body}
+    ordered.update({key: value for key, value in body.items() if key not in ordered})
     return {
-        "id": tech.id,
-        "doc_id": doc.id,
-        "title": doc.title or _tech_name(tech),
-        "commercial_name": tech.commercial_name,
-        "inn_name": tech.inn_name,
+        **item,
         "manufacturer": tech.manufacturer,
-        "nct_ids": list(tech.nct_ids or []),
-        "cluster": cluster.name if cluster else "",
-        "product_level": doc.product_level,
-        "published_at": doc.published_at,
+        "indication": " ".join((tech.indication or "").split()),
+        "product_level_label": PRODUCT_LEVEL_LABELS.get(doc.product_level, doc.product_level),
+        "version_label": f"v{int(doc.version_major or 0)}.{int(doc.version_minor or 0)}",
         "ttm_band": calc["band"],
         "ttm_band_label": calc["band_label"],
-        "body": body,
-        "field_labels": {k: FIELD_LABELS.get(k, k) for k in body},
+        "body": ordered,
+        "field_labels": {k: FIELD_LABELS.get(k, k) for k in ordered},
+        "related": [
+            {"id": other.id, "title": other_doc.title or _tech_name(other), "phase_label": PUBLIC_PHASE_LABELS[_phase_bucket(other.development_phase or "")]}
+            for other_doc, other in related
+        ],
     }
 
 

@@ -34,4 +34,17 @@ export default {
   "Anterior": "Previous",
   "Página {page} de {pages}": "Page {page} of {pages}",
   "Siguiente": "Next",
+
+  // Páginas públicas robustas (7.23.0)
+  "Publicación más reciente": "Most recently published",
+  "Publicación más antigua": "Oldest publication",
+  "Nombre (A-Z)": "Name (A-Z)",
+  "Texto: {q}": "Text: {q}",
+  "Publicadas en {year}": "Published in {year}",
+  "Última publicación": "Latest publication",
+  "Busca sin importar tildes ni mayúsculas. También por fabricante, clúster o número de ensayo (NCT).": "The search ignores accents and capital letters. You can also search by manufacturer, cluster or trial number (NCT).",
+  "Ordenar resultados": "Sort results",
+  "Quitar el filtro {filtro}": "Remove the filter {filtro}",
+  "Descargar estos resultados (CSV)": "Download these results (CSV)",
+  "Publicada el {fecha}": "Published on {fecha}",
 };
