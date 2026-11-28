@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from .. import ai_service, assistant_service, rbac
+from .. import ai_service, assistant_service, rbac, system_knowledge
 from ..audit import record_action
 from ..database import get_db
 from ..deps import get_current_user, require_permission
@@ -283,7 +283,64 @@ def delete_session(session_id: int, db: Session = Depends(get_db), user: User = 
     return None
 
 
-def _answer(db: Session, session: ChatSession, question: str, user: User, language: str) -> tuple[ChatMessage, str]:
+def _system_context(db: Session, question: str, language: str) -> dict:
+    """Lo que el sistema sabe de sí mismo y viene al caso: conceptos, cifras de hoy y fuentes sugeridas."""
+    english = system_knowledge.is_english(language)
+    concepts = system_knowledge.match(question)
+    facts = system_knowledge.facts(db)
+    explained = system_knowledge.explain(db, concepts, language)
+    state = system_knowledge.live_facts(db, language, facts)
+    advice, source_refs = (
+        system_knowledge.source_advice(db, question, language, facts)
+        if system_knowledge.asks_about_sources(question)
+        else ("", [])
+    )
+    queue, queue_refs = (
+        system_knowledge.queue_advice(db, language) if system_knowledge.asks_about_queue(question) else ("", [])
+    )
+    advice = "\n\n".join(part for part in (advice, queue) if part)
+    source_refs = [*source_refs, *queue_refs]
+    parts = []
+    if explained:
+        head = "HOW THE SYSTEM WORKS (current parameters):" if english else "CÓMO FUNCIONA EL SISTEMA (parámetros vigentes):"
+        parts.append(f"{head}\n{explained}")
+    if state:
+        head = "CURRENT STATE OF THE SYSTEM:" if english else "ESTADO ACTUAL DEL SISTEMA:"
+        parts.append(f"{head}\n{state}")
+    if advice:
+        parts.append(advice)
+    # Sin modelo de IA, el asistente responde con estos mismos textos.
+    plain = []
+    if explained:
+        plain.append(explained)
+    if state and (system_knowledge.asks_for_data(question) or not explained):
+        plain.append(("**Current state of the system**\n" if english else "**Estado actual del sistema**\n") + state)
+    if advice:
+        plain.append(advice)
+    return {
+        "concepts": concepts,
+        "facts": facts,
+        "context": "\n\n".join(parts),
+        "plain": "\n\n".join(plain),
+        "direct": bool(explained or advice or system_knowledge.asks_for_data(question)),
+        "refs": [*system_knowledge.concept_refs(concepts, language), *source_refs],
+    }
+
+
+def _plain_answer(known: dict, found: str, language: str) -> str:
+    """Respuesta sin modelo de IA: lo que el sistema sabe, tal cual."""
+    english = system_knowledge.is_english(language)
+    if not known["direct"] or not known["plain"]:
+        return ""
+    note = (
+        "_No-AI mode: this is what the system knows, without rewording. A superadministrator can switch the AI model on in Settings._"
+        if english
+        else "_Modo sin IA: esto es lo que el sistema sabe, sin redactar. Un superadministrador puede activar el modelo de IA en Configuración._"
+    )
+    return f"{known['plain']}\n\n{note}"
+
+
+def _answer(db: Session, session: ChatSession, question: str, user: User, language: str) -> tuple[ChatMessage, str, list[str]]:
     """Genera y guarda la respuesta a `question`. La pregunta ya está guardada."""
     history = [{"role": m.role, "content": m.content} for m in session.messages][-HISTORY_FOR_AI:]
     chosen = assistant_service.resolve_refs(db, session.context_refs or [])
@@ -292,18 +349,23 @@ def _answer(db: Session, session: ChatSession, question: str, user: User, langua
     found_refs: list[dict] = []
     # Con elementos elegidos, lo encontrado por palabras clave es apoyo: menos registros.
     found, used = _retrieve_context(db, question, max_findings=3 if chosen else 8, max_sources=2 if chosen else 5, refs=found_refs)
+    known = _system_context(db, question, language)
     seen = {(r["type"], r["id"]) for r in refs}
-    refs += [r for r in found_refs if (r["type"], r["id"]) not in seen]
+    for extra in (*known["refs"], *found_refs):
+        if (extra["type"], extra["id"]) not in seen:
+            seen.add((extra["type"], extra["id"]))
+            refs.append(extra)
     context = "\n\n".join(
         part
         for part in (
             assistant_service.context_for_refs(db, chosen, user),
+            known["context"],
             assistant_service.memory_context(memory),
             found,
         )
         if part
     )
-    used = [*(r["title"] for r in chosen), *(m.title for m in memory), *used]
+    used = [*(r["title"] for r in chosen), *(r["title"] for r in known["refs"]), *(m.title for m in memory), *used]
     if session.cycle_id and session.node_key:
         cycle = db.get(Cycle, session.cycle_id)
         if cycle is not None:
@@ -318,7 +380,9 @@ def _answer(db: Session, session: ChatSession, question: str, user: User, langua
             context = f"{node_ctx}\n\n{context}"
             used = [session.node_key, *used]
     try:
-        answer_text, model = ai_service.chat_answer(question, context, history, language=language)
+        answer_text, model = ai_service.chat_answer(
+            question, context, history, language=language, fallback=_plain_answer(known, found, language)
+        )
     except Exception as exc:  # noqa: BLE001
         log.exception("El asistente no pudo responder en la conversación %s", session.id)
         db.rollback()
@@ -341,7 +405,7 @@ def _answer(db: Session, session: ChatSession, question: str, user: User, langua
     db.commit()
     db.refresh(session)
     db.refresh(assistant_msg)
-    return assistant_msg, model
+    return assistant_msg, model, system_knowledge.followups(known["concepts"], question, language, known["facts"])
 
 
 @router.post("/send", response_model=ChatSendOut)
@@ -391,11 +455,12 @@ def send_message(
     # abierta todo ese tiempo y en SQLite bloqueaba al resto de usuarios.
     db.commit()
 
-    assistant_msg, model = _answer(db, session, message, user, ui_language)
+    assistant_msg, model, suggestions = _answer(db, session, message, user, ui_language)
     return ChatSendOut(
         session=_sessions_out(db, [session])[0],
         answer=_messages_out(db, [assistant_msg])[0],
         model_used=model,
+        suggestions=suggestions,
     )
 
 
@@ -416,12 +481,28 @@ def retry_answer(
             db.delete(m)
     db.commit()
     db.refresh(session)
-    assistant_msg, model = _answer(db, session, last_user.content, user, ui_language)
+    assistant_msg, model, suggestions = _answer(db, session, last_user.content, user, ui_language)
     return ChatSendOut(
         session=_sessions_out(db, [session])[0],
         answer=_messages_out(db, [assistant_msg])[0],
         model_used=model,
+        suggestions=suggestions,
     )
+
+
+@router.get("/suggestions")
+def suggestions(
+    path: str = Query("", max_length=80),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    ui_language: str = Header(default="es", alias="X-UI-Language"),
+):
+    """Qué preguntarle al asistente: lo que sale de los datos de hoy, lo de la pantalla y los temas que explica."""
+    return {
+        "questions": system_knowledge.suggested_questions(db, ui_language, path),
+        "topics": system_knowledge.topics(ui_language),
+        "ai": ai_service.describe(),
+    }
 
 
 # --------------------------------------------------------------------------- #

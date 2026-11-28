@@ -1669,3 +1669,42 @@ El botón conserva `data-testid="language-switch"` y expone el idioma en `data-v
 - Gemini todavía no tiene OCR ni detección de modelos desde el panel; el panel de Configuración sigue organizado
   alrededor de MiniMax.
 - Las señales, recomendaciones y notas que ya estén guardadas con texto en chino no se limpian solas.
+
+## Asistente que conoce el sistema (28-11-2026, versión 7.25.0)
+
+**Por qué.** El asistente solo recuperaba señales y fuentes por palabras clave. No podía explicar qué es el cribado ni
+cómo se calcula, no conocía las cifras del día y no proponía qué preguntar.
+
+**Servidor** (`system_knowledge.py`, nuevo; sin migración).
+
+- `CONCEPTS`: 14 conceptos. Cada uno tiene título y pregunta en español e inglés, palabras que lo activan (`keys`, sin
+  tildes; las de 3 letras o menos solo cuentan como palabra completa), pantalla (`to`), vecinos (`related`) y una
+  función `build(db, params, language)` que arma el texto con `methodology_params` (`_Params` usa el valor de fábrica
+  si falta alguno). Para agregar un concepto basta añadir su función y su entrada en la lista.
+- `match`, `explain`, `concept_refs`, `topics`.
+- `facts` (envuelve `analytics_insights.facts`; devuelve `{}` si falla) y `live_facts` (resumen en lista).
+- `source_advice` (fuentes apagadas que tratan el tema, ruidosas y las que más entregan) y `queue_advice` (primeras
+  sin clasificar por corroboración y antigüedad). Se activan con `asks_about_sources` y `asks_about_queue`.
+- `suggested_questions(path)` y `followups`.
+- `routers/chat.py`: `_system_context` arma el bloque para el modelo y el texto de respaldo; `_answer` devuelve además
+  las preguntas para seguir. `ChatSendOut.suggestions`. `GET /api/chat/suggestions?path=`.
+- `ai_service.chat_answer(fallback=)`: con la IA apagada o caída responde `_plain_answer` (empieza con lo que el
+  sistema sabe y cierra con «Modo sin IA…»). El prompt del asistente tiene cinco reglas nuevas (números exactos del
+  contexto, cifras solo del contexto, recomendar fuentes, sugerir calibrar, siguiente paso).
+- Referencias nuevas en `ChatMessage.refs`: `type: "concept"` con `origin: "sistema"` y fuentes o tecnologías con
+  `origin: "sugerido"`.
+
+**Interfaz.** `Chat.jsx`: preguntas del servidor en el estado vacío, lista de temas, «Puede seguir con:» tras cada
+respuesta, grupos «Cómo funciona el sistema» y «Fuentes sugeridas», parámetro `?desde=/pantalla`. `NavAssistant.jsx`
+enlaza a `/chat?desde=`.
+
+**Pruebas.** `tests/test_asistente_sistema.py` (10) y `e2e/asistente_sistema.spec.js` (2).
+
+**Pendientes.**
+
+- Los textos de los conceptos están escritos a mano: si cambia la lógica de un cálculo (no solo un parámetro) hay que
+  actualizar su función. `test_every_concept_builds_in_both_languages` solo verifica que se arman.
+- La coincidencia de conceptos es por palabras; una pregunta con otras palabras no activa el concepto (con IA, el
+  modelo igual recibe las cifras del día).
+- Con preguntas de concepto, «Encontrados por el asistente» todavía lista señales y fuentes recientes sin relación.
+- Entrega 3 del bloque: que el sistema avise cuándo calibrar, se calibre solo y guarde el historial.
