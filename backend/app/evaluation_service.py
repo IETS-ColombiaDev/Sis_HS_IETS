@@ -296,7 +296,7 @@ def _signed_kinds(db: Session, doc_id: int) -> set[str]:
     return {
         row.kind
         for row in rows
-        if row.coi_signed and row.status != "revocado" and _counts_as_reviewer(db, row)
+        if row.coi_signed and row.status not in ("revocado", "declinado") and _counts_as_reviewer(db, row)
     }
 
 
@@ -501,6 +501,8 @@ def revoke_assignment(db: Session, assignment: ReviewAssignment, *, actor: str =
         raise EvaluationRuleError("La revisión ya fue enviada y no se revoca.")
     if assignment.status == "revocado":
         return assignment
+    if assignment.status == "declinado":
+        raise EvaluationRuleError("El revisor ya declinó la invitación; no hace falta revocarla.")
     assignment.status = "revocado"
     assignment.token_hash = ""
     audit.record_action(
@@ -595,6 +597,14 @@ def submit_review(
         )
     if doc is not None and doc.status == "publicado":
         raise EvaluationRuleError("El documento ya fue publicado; la revisión está cerrada.")
+    if assignment.status == "declinado":
+        raise EvaluationRuleError("Usted declinó esta revisión.")
+    if verdict == "observado" and assignment.kind == "externo" and not (note or "").strip():
+        pending = [c for c in own_comments(db, assignment) if c.resolved_at is None]
+        if not pending:
+            raise EvaluationRuleError(
+                "Para devolver con observaciones escriba al menos una observación o la nota para el comité."
+            )
     assignment.status = verdict
     assignment.submitted_at = _utcnow()
     if doc and doc.status == "revision_externa" and verdict == "observado":
@@ -627,6 +637,95 @@ def submit_review(
 
 
 MAX_COMMENT_CHARS = 4000
+# Tope de observaciones por revisor externo: el portal no pide cuenta.
+MAX_PORTAL_COMMENTS = 200
+
+
+def decline_review(db: Session, assignment: ReviewAssignment, *, reason: str = "") -> ReviewAssignment:
+    """El revisor externo avisa que no puede revisar. La invitacion deja de contar."""
+    if assignment.status in catalog.REVIEW_VERDICTS:
+        raise EvaluationRuleError("Usted ya entregó su revisión; no puede declinarla.")
+    if assignment.status == "declinado":
+        return assignment
+    assignment.status = "declinado"
+    assignment.decline_reason = (reason or "").strip()
+    assignment.declined_at = _utcnow()
+    audit.record_action(
+        db,
+        entity_type="review_assignments",
+        entity_id=assignment.id,
+        action="review:decline",
+        new_value={"email": assignment.reviewer_email, "doc_id": assignment.doc_id, "reason": assignment.decline_reason},
+    )
+    return assignment
+
+
+def own_comments(db: Session, assignment: ReviewAssignment) -> list[ReviewComment]:
+    return (
+        db.query(ReviewComment)
+        .filter(ReviewComment.assignment_id == assignment.id)
+        .order_by(ReviewComment.created_at.asc(), ReviewComment.id.asc())
+        .all()
+    )
+
+
+def _editable_comment(db: Session, comment: ReviewComment) -> None:
+    if comment.resolved_at is not None:
+        raise EvaluationRuleError("El equipo ya respondió esta observación; no se puede cambiar.")
+    doc = db.get(EvaluationDoc, comment.doc_id)
+    if doc is not None and doc.status == "publicado":
+        raise EvaluationRuleError("El documento ya fue publicado; sus observaciones quedaron cerradas.")
+
+
+def edit_own_comment(db: Session, comment: ReviewComment, *, body: str, field_key: str = "") -> ReviewComment:
+    _editable_comment(db, comment)
+    text = (body or "").strip()
+    if not text:
+        raise EvaluationRuleError("El comentario no puede ir vacío.")
+    if len(text) > MAX_COMMENT_CHARS:
+        raise EvaluationRuleError(f"El comentario supera el máximo de {MAX_COMMENT_CHARS} caracteres.")
+    previous = comment.body
+    comment.body = text
+    comment.field_key = (field_key or "").strip()
+    audit.record_action(
+        db,
+        entity_type="review_comments",
+        entity_id=comment.id,
+        action="review:comment_edit",
+        old_value={"body": previous},
+        new_value={"doc_id": comment.doc_id, "body": text},
+    )
+    return comment
+
+
+def delete_own_comment(db: Session, comment: ReviewComment) -> None:
+    _editable_comment(db, comment)
+    audit.record_action(
+        db,
+        entity_type="review_comments",
+        entity_id=comment.id,
+        action="review:comment_delete",
+        old_value={"doc_id": comment.doc_id, "body": comment.body, "author": comment.author},
+    )
+    db.delete(comment)
+
+
+def changes_since(db: Session, doc: EvaluationDoc, moment: datetime | None) -> list[str]:
+    """Campos del cuerpo que cambiaron desde `moment` (la entrega del revisor)."""
+    if moment is None:
+        return []
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    seen: dict | None = None
+    for row in versions_of(db, doc.id):
+        created = row.created_at
+        if created is not None and created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+        if created is not None and created <= moment:
+            seen = row.body or {}
+    if seen is None:
+        return []
+    return changed_fields(seen, doc.body or {})
 
 
 def resolve_comment(db: Session, comment: ReviewComment, *, actor: str, note: str = "") -> ReviewComment:
@@ -696,7 +795,7 @@ def queue_facts(db: Session, cycle_id: int) -> dict[int, dict]:
     now = _utcnow()
     soon = now + timedelta(days=3)
     for row in db.query(ReviewAssignment).filter(ReviewAssignment.doc_id.in_(ids)):
-        if row.status == "revocado":
+        if row.status in ("revocado", "declinado"):
             continue
         if row.status in catalog.REVIEW_VERDICTS:
             facts[row.doc_id]["reviews_done"] += 1

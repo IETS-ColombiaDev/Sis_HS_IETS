@@ -293,4 +293,10 @@ export default {
   "Respuesta (opcional)": "Answer (optional)",
   "Qué se cambió en el documento o por qué no aplica. Queda visible para quien revisa.": "What was changed in the document or why it does not apply. It is visible to the reviewer.",
   "Versión v{version}": "Version v{version}",
+
+  // Portal del revisor (7.22.0)
+  "Declinó la invitación": "Declined the invitation",
+  "Abrió el enlace el {fecha}": "Opened the link on {fecha}",
+  "Aún no abre el enlace": "Has not opened the link yet",
+  "Declinó el {fecha}": "Declined on {fecha}",
 };
