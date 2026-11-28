@@ -496,6 +496,13 @@ export default {
   "Modo sin IA. No se encontró contexto específico para su consulta en la base de datos. Configure el modelo de IA y ejecute un escaneo de las fuentes para enriquecer la información.": "No-AI mode. No specific context was found for your query in the database. Set up the AI model and run a scan of the sources to enrich the information.",
   "El proveedor respondió con un mensaje que no se pudo interpretar.": "The provider replied with a message that could not be interpreted.",
   "IA no configurada. Configure el modelo de IA en Configuración.": "AI not configured. Set up the AI model in Settings.",
+
+  // Modelo que avisa cuándo calibrar (7.26.0)
+  "Modelo analítico por calibrar": "Analytical model to calibrate",
+  "Calibrar el modelo": "Calibrate the model",
+  "El número son las clasificaciones nuevas desde la última calibración. Calibrar ajusta el modelo con las decisiones reales del equipo; el motivo exacto está en Configuración › Inteligencia.": "The number is the new classifications since the last calibration. Calibrating adjusts the model to the team's real decisions; the exact reason is in Settings › Intelligence.",
+  "Recalibrar el modelo analítico": "Recalibrate the analytical model",
+  "Clasificaciones nuevas desde la última calibración. Hay motivos para repetirla: véalos y calibre en Configuración › Inteligencia.": "New classifications since the last calibration. There are reasons to repeat it: see them and calibrate in Settings › Intelligence.",
 };
 
 export const patterns = [

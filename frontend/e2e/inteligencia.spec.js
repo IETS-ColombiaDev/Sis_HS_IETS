@@ -25,6 +25,13 @@ test("Configuración › Inteligencia muestra la base de conocimiento, guarda pa
   const status = await api.get("/intelligence/status");
   expect(status.config.neighbors).toBe(5);
 
+  // El sistema dice por su cuenta si el modelo necesita calibrarse, y por qué.
+  const health = panel.getByTestId("intel-health");
+  await expect(health).toContainText("El sistema revisa solo si el modelo necesita calibrarse");
+  await expect(health).toHaveAttribute("data-level", /^(ok|recomendada|urgente|sin_datos)$/);
+  expect((await api.get("/intelligence/health")).reasons.length).toBeGreaterThan(0);
+  if (process.env.SHOTS_OUT) await health.screenshot({ path: `${process.env.SHOTS_OUT}/calibracion_salud.png` });
+
   await panel.getByTestId("intel-calibrate").click();
   await expect(panel.getByTestId("intel-calibration-message")).toBeVisible();
 

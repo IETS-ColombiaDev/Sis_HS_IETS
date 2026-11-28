@@ -266,7 +266,7 @@ SAMPLE_LIMIT = 5
 ROLE_WORK_ITEMS: dict[str, tuple[str, ...]] = {
     rbac.SUPERADMIN: (
         "manual_sources", "rate", "classify", "novelty", "filter_ready", "invima", "drafts", "submissions",
-        "merges", "cycle_deadline", "close_blockers", "bulletins_pending",
+        "merges", "cycle_deadline", "close_blockers", "bulletins_pending", "calibration",
     ),
     rbac.EVALUADOR_TECNICO: ("manual_sources", "rate", "classify", "novelty", "filter_ready", "invima"),
     rbac.EVALUADOR_CLINICO: ("rate", "drafts"),
@@ -290,6 +290,7 @@ ITEM_PERMISSION: dict[str, str | None] = {
     "alerts": rbac.P_READ,
     "dashboard": rbac.P_READ,
     "reviews": rbac.P_REVIEW_SUBMIT,
+    "calibration": rbac.P_CONFIG_MANAGE,
 }
 
 
@@ -631,6 +632,27 @@ def _item_invima(db):
     )
 
 
+def _item_calibration(db):
+    """El sistema avisa cuando conviene calibrar el modelo analítico. Sin motivo, no hay tarjeta."""
+    from .. import intelligence
+
+    health = intelligence.calibration_health(db)
+    if not health["recommend"]:
+        return None
+    return WorkItem(
+        key="calibration",
+        label="Modelo analítico por calibrar",
+        count=int(health["new_labeled"]),
+        severity="aviso" if health["level"] == "urgente" else "accion",
+        to="/configuracion?tab=inteligencia",
+        action_label="Calibrar el modelo",
+        help=(
+            "El número son las clasificaciones nuevas desde la última calibración. Calibrar ajusta el modelo con las "
+            "decisiones reales del equipo; el motivo exacto está en Configuración › Inteligencia."
+        ),
+    )
+
+
 def _item_drafts(db):
     q = (
         db.query(EvaluationDoc)
@@ -952,6 +974,7 @@ def build_my_work(db: Session, user: User, *, today: date | None = None) -> dict
         "alerts": lambda: _item_alerts(db, user),
         "dashboard": lambda: _item_dashboard(db),
         "reviews": lambda: _item_reviews(db, user),
+        "calibration": lambda: _item_calibration(db),
     }
     items: list[WorkItem] = []
     degraded: list[str] = []
