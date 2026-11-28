@@ -17,6 +17,7 @@ import { GLOSSARY } from "../constants/glossary";
 import { PERM } from "../constants/methodology";
 import { downloadFromApi } from "../utils/download";
 import { fmtDate, fmtTime, t, ts } from "../i18n";
+import { aiLabel } from "../ai/status";
 import "./chat.css";
 
 const SUGGESTIONS = [
@@ -762,7 +763,7 @@ export default function Chat() {
             </div>
             <div className="ch-head-sub">
               {status?.ai_enabled || status?.gemini_enabled
-                ? `${status.ai_provider === "gemini" ? "Gemini" : "MiniMax"} · ${status.ai_model || status.gemini_model || t("modelo automático")}`
+                ? aiLabel(status)
                 : t("Modo sin IA: muestra lo encontrado en el sistema sin redactar (un superadministrador puede activar la IA en Configuración)")}
             </div>
           </div>

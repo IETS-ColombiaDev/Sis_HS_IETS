@@ -653,7 +653,8 @@ Responde SOLO con JSON:
 Las rutas deben existir en el mapa. Si el perfil no tiene permiso, dilo y sugiere a quien pedirlo.
 {ai_service.language_rule(ui_language)}"""
     text, model = ai_service.generate(
-        prompt, system=ai_service._localized(NAV_SYSTEM, ui_language), temperature=0.2, max_tokens=700
+        prompt, system=ai_service._localized(NAV_SYSTEM, ui_language), temperature=0.2, max_tokens=700,
+        language=ui_language,
     )
     if not text or text.startswith("[Error"):
         return {"answer": "", "routes": [], "ai_used": False, "model": model or ""}

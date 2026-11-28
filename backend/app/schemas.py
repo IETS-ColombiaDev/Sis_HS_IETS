@@ -624,6 +624,9 @@ class SystemStatus(BaseModel):
     recaptcha_site_key: str = ""
     ai_enabled: bool = False
     ai_provider: str = ""
+    # Nombre visible del proveedor elegido y etiqueta "proveedor · modelo".
+    ai_provider_name: str = ""
+    ai_label: str = ""
     ai_model: str = ""
     ai_ocr_enabled: bool = False
     ai_web_enabled: bool = False

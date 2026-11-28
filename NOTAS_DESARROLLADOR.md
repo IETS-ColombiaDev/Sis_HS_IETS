@@ -1634,3 +1634,38 @@ actualizada con las llaves nuevas.
 - La búsqueda carga todas las fichas públicas en memoria; alcanza para cientos, no para decenas de miles.
 - Las páginas públicas no tienen metadatos para buscadores ni mapa del sitio.
 - El tope de consultas vive en memoria de un solo proceso.
+
+## Modelo de IA neutral al proveedor, salida sin chino y banderas (28-11-2026, versión 7.24.0)
+
+**Por qué.** La interfaz decía «MiniMax» en muchos textos aunque el proveedor es configurable (y se sumará Gemini como
+opción completa). El modelo a veces respondía con tramos en chino y los errores del proveedor se mostraban crudos.
+
+**Servidor** (`ai_service.py`; sin migración).
+
+- `describe()` y `provider_name()`: nombre visible del proveedor activo (`PROVIDER_NAMES`). `/api/status` expone
+  `ai_provider_name` y `ai_label`. Ningún texto visible debe llevar el nombre de un proveedor escrito a mano.
+- `generate(..., language=)`: agrega siempre `output_rule` al sistema (español, o la regla de inglés más «sin chino»).
+  Si la respuesta trae escritura china, japonesa o coreana (`has_foreign_script`), reintenta una vez con la regla en el
+  mensaje; lo que quede se limpia con `strip_foreign_script`; si queda menos de `_MIN_KEPT` (60 %), devuelve error.
+- `friendly_error`: convierte `[Error ...]` del proveedor en `[Error del modelo de IA (<proveedor>): <motivo> (HTTP n).]`
+  con un motivo fijo; el texto crudo solo va al registro. `test_connection` limpia su mensaje con `clean_message`.
+- `_dispatch` contiene la selección de proveedor que antes estaba en `generate`. El respaldo a Gemini ya no acepta una
+  respuesta de error como texto válido.
+- `analytics_insights.narrative(language=)`: la lectura se guarda por idioma (`NARRATIVE_KEY` + `.en-GB` / `.en-US`).
+- El asistente y el asistente de navegación pasan `language` a `generate`.
+
+**Interfaz.** `ai/status.js` (`aiProviderName`, `aiLabel` → «Modelo de IA: proveedor · modelo»); textos de `Layout`,
+`ToolGuide`, `glossary`, `navigation`, `Chat`, `Scan` y `Settings` sin marca fija. `LanguageSwitch.jsx` es ahora un
+menú propio con banderas en SVG (los emojis de bandera no se ven en Windows); `LANGUAGES` lleva `country`.
+El botón conserva `data-testid="language-switch"` y expone el idioma en `data-value`.
+
+**Pruebas.** `tests/test_ia_neutral.py` (13) y `e2e/idioma.spec.js` actualizada para el menú nuevo.
+
+**Pendientes de este bloque (siguientes entregas).**
+
+- Asistente que conoce el sistema: conceptos y fórmulas (qué es cribado, cómo se calcula), cifras en vivo del modelo
+  analítico, preguntas sugeridas y sugerencia de fuentes.
+- Modelo analítico que avisa cuándo calibrar y se calibra solo, con historial de calibraciones.
+- Gemini todavía no tiene OCR ni detección de modelos desde el panel; el panel de Configuración sigue organizado
+  alrededor de MiniMax.
+- Las señales, recomendaciones y notas que ya estén guardadas con texto en chino no se limpian solas.

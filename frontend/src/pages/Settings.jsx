@@ -60,6 +60,9 @@ const TAB_GROUPS = [
 ];
 const TABS = TAB_GROUPS.flatMap((g) => g.tabs);
 
+// Nombre visible de cada proveedor del modelo de IA.
+const PROVIDER_NAMES = { minimax: "MiniMax", gemini: "Google Gemini" };
+
 export default function Settings() {
   const toast = useToast();
   const { refreshStatus } = useAuth();
@@ -337,8 +340,8 @@ export default function Settings() {
           label={t("Inteligencia Artificial")}
           value={aiOn ? t("Activa") : t("Sin configurar")}
           tone={aiOn ? "ok" : "warn"}
-          sub={aiOn ? `${cfg.ai_active_provider || "minimax"} · ${cfg.ai_model || cfg.minimax_active_model}` : t("Requiere llave de MiniMax")}
-          tip={t("MiniMax es el proveedor principal. Gemini queda como respaldo opcional.")}
+          sub={aiOn ? `${PROVIDER_NAMES[cfg.ai_active_provider] || t("Modelo de IA")} · ${cfg.ai_model || cfg.minimax_active_model}` : t("Requiere la llave de un proveedor de IA")}
+          tip={t("El proveedor del modelo de IA se elige en esta pantalla: MiniMax, Gemini o automático.")}
         />
         <StatusCard
           icon="globe"
@@ -346,7 +349,7 @@ export default function Settings() {
           value={!aiOn ? t("Requiere IA") : cfg.ai_ocr_enabled ? t("OCR activo") : cfg.ai_web_enabled ? t("Solo texto") : t("Apagado")}
           tone={!aiOn ? "neutral" : cfg.ai_ocr_enabled ? "ok" : cfg.ai_web_enabled ? "info" : "neutral"}
           sub={cfg.ai_ocr_enabled ? t("Visión: {model}", { model: cfg.minimax_vision_model || "MiniMax-M3" }) : t("La IA puede leer páginas; el OCR es opcional")}
-          tip={t("Con OCR, MiniMax-M3 lee imágenes y PDF escaneados de las fuentes.")}
+          tip={t("Con OCR, el modelo de visión lee imágenes y PDF escaneados de las fuentes.")}
         />
         <StatusCard
           icon="shield"
@@ -433,7 +436,7 @@ export default function Settings() {
             hint={GLOSSARY.minimax}
             right={
               <Badge tone={aiOn ? "ok" : "warn"}>
-                {aiOn ? t("Conectado · {provider}", { provider: cfg.ai_active_provider || "minimax" }) : t("No conectado")}
+                {aiOn ? t("Conectado · {provider}", { provider: PROVIDER_NAMES[cfg.ai_active_provider] || t("Modelo de IA") }) : t("No conectado")}
               </Badge>
             }
           >

@@ -158,4 +158,7 @@ export default {
   "Ir a la bandeja →": "Go to the inbox →",
   "{n} rastreo(s) con error reciente. Revise la salud de la fuente en el catálogo.":
     "{n} crawl(s) with a recent error. Check the source's health in the catalog.",
+
+  // Modelo de IA neutral al proveedor (7.24.0)
+  "Fase 1 · Identificación: el rastreador entra a cada fuente, sigue hasta las fichas internas y, si el modelo de IA está activo, extrae las señales.": "Phase 1 · Identification: the crawler visits each source, follows the links through to the inner record pages and, if the AI model is active, extracts the signals.",
 };

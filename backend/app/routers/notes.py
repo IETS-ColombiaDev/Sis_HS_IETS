@@ -359,7 +359,7 @@ def enhance_note_ai(
 ):
     """Mejora el contenido de una nota con MiniMax / Gemini y la guarda."""
     if not ai_service.is_enabled():
-        raise HTTPException(status_code=400, detail="IA no configurada. Configure MiniMax en Configuración.")
+        raise HTTPException(status_code=400, detail="IA no configurada. Configure el modelo de IA en Configuración.")
     note = db.get(Note, note_id)
     if not note:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nota no encontrada")

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -136,15 +136,23 @@ def export_knowledge(db: Session = Depends(get_db), user: User = Depends(require
 
 
 @router.get("/insights")
-def insights(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def insights(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    ui_language: str = Header(default="es", alias="X-UI-Language"),
+):
     """Marco analitico (descriptivo, diagnostico, predictivo y prescriptivo) y la lectura guardada."""
-    return analytics_insights.insights(db)
+    return analytics_insights.insights(db, language=ui_language)
 
 
 @router.post("/insights/narrative")
-def insights_narrative(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Redacta de nuevo la lectura con IA usando las cifras actuales."""
-    return analytics_insights.insights(db, generate=True)
+def insights_narrative(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    ui_language: str = Header(default="es", alias="X-UI-Language"),
+):
+    """Redacta de nuevo la lectura con IA usando las cifras actuales, en el idioma de quien la pide."""
+    return analytics_insights.insights(db, generate=True, language=ui_language)
 
 
 # --------------------------------------------------------------------------- #
