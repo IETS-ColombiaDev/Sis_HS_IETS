@@ -167,3 +167,63 @@ def test_every_concept_builds_in_both_languages(h):
         text = system_knowledge.explain(h.db, system_knowledge.CONCEPTS, language)
         assert text.count("**") == 2 * len(system_knowledge.CONCEPTS)
         assert "{" not in text and "None" not in text
+
+
+# --------------------------------------------------------------------------- #
+#  Conexión con el modelo de IA: se ve, se prueba y se explica
+# --------------------------------------------------------------------------- #
+def test_connection_says_why_the_assistant_is_not_connected(plain):
+    data = plain.client.get("/api/chat/connection").json()
+
+    assert data["enabled"] is False and data["reason"] == "apagada" and data["label"] == ""
+    test = plain.client.post("/api/chat/connection/test").json()
+    assert test["ok"] is False and test["seconds"] is None and test["error"] == "apagada"
+
+
+def test_connection_test_reports_time_or_the_explained_reason(h, monkeypatch):
+    monkeypatch.setattr(chat, "PING_EVERY_SECONDS", 0)
+    monkeypatch.setattr(ai_service, "_runtime_provider", "minimax")
+    monkeypatch.setattr(minimax_service, "is_enabled", lambda: True)
+    monkeypatch.setattr(minimax_service, "current_model", lambda: "MiniMax-M3")
+    monkeypatch.setattr(minimax_service, "generate", lambda *a, **k: ("listo", "MiniMax-M3"))
+
+    ok = h.client.post("/api/chat/connection/test").json()
+    monkeypatch.setattr(minimax_service, "generate", lambda *a, **k: ("[Error MiniMax HTTP 401: invalid api key]", "MiniMax-M3"))
+    bad = h.client.post("/api/chat/connection/test").json()
+
+    assert ok["ok"] is True and ok["provider_name"] == "MiniMax" and ok["seconds"] is not None and ok["error"] == ""
+    assert bad["ok"] is False and bad["error"] == "la llave no es válida o no tiene permiso (HTTP 401)"
+    assert h.as_role("revisor_pares").client.get("/api/chat/connection").status_code == 200
+
+
+def test_connection_test_is_throttled_per_person(h, monkeypatch):
+    chat._last_ping.clear()
+    monkeypatch.setattr(ai_service, "ping", lambda: {"ok": True})
+
+    first = h.client.post("/api/chat/connection/test")
+    second = h.client.post("/api/chat/connection/test")
+
+    assert first.status_code == 200 and second.status_code == 429 and "segundos" in second.json()["detail"]
+    chat._last_ping.clear()
+
+
+def test_an_answer_says_whether_the_ai_wrote_it_and_why_not(plain, monkeypatch):
+    silent = _send(plain, "¿Qué es el cribado y cómo se calcula?")["answer"]
+    assert silent["ai_used"] is False and silent["ai_error"] == ""
+    assert all(r["type"] != "respuesta" for r in silent["refs"])
+
+    monkeypatch.setattr(ai_service, "_runtime_provider", "minimax")
+    monkeypatch.setattr(minimax_service, "is_enabled", lambda: True)
+    monkeypatch.setattr(minimax_service, "generate", lambda *a, **k: ("[Error MiniMax HTTP 402: insufficient balance]", "MiniMax-M3"))
+    failed = _send(plain, "¿Qué es el cribado y cómo se calcula?")
+    assert failed["answer"]["ai_used"] is False
+    assert failed["answer"]["ai_error"] == "el plan no tiene saldo o cupo disponible (HTTP 402)"
+    assert "**Cribado**" in failed["answer"]["content"]  # responde igual, con lo que el sistema sabe
+
+    monkeypatch.setattr(minimax_service, "generate", lambda *a, **k: ("El cribado ordena la cola.", "MiniMax-M3"))
+    good = _send(plain, "¿Qué es el cribado y cómo se calcula?")["answer"]
+    assert good["ai_used"] is True and good["ai_error"] == "" and good["model"] == "MiniMax-M3"
+    # Al reabrir la conversación el dato sigue ahí.
+    sessions = plain.client.get("/api/chat/sessions").json()
+    reopened = plain.client.get(f"/api/chat/sessions/{sessions[0]['id']}").json()["messages"]
+    assert [m["ai_used"] for m in reopened if m["role"] == "assistant"][-1] in (True, False)

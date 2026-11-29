@@ -600,3 +600,174 @@ a.ch-ref:hover {
   border-color: #a7f3d0;
   background: #ecfdf5;
 }
+
+/* El asistente como chat: caras, nombre, escritura en curso y estado de la conexión. */
+.ch-row {
+  align-items: flex-end;
+  gap: 8px;
+}
+.ch-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2563eb, #3b82f6);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ch-face.is-user {
+  background: #e2e8f0;
+  color: #334155;
+}
+.ch-bubble {
+  border-bottom-left-radius: 4px;
+}
+.ch-bubble.is-user {
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 4px;
+}
+.ch-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1e3a8a;
+}
+.ch-who-model {
+  font-weight: 500;
+  color: #64748b;
+}
+.ch-who-model.is-off {
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 999px;
+  padding: 0 7px;
+  overflow-wrap: anywhere;
+}
+.ch-degraded {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 13px;
+}
+.ch-starters {
+  margin-left: 38px;
+  display: grid;
+  gap: 8px;
+}
+.ch-starters-title {
+  font-size: 12.5px;
+  color: #64748b;
+}
+.ch-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #64748b;
+  font-size: 13px;
+}
+.ch-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.ch-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+  animation: chDot 1s infinite ease-in-out;
+}
+.ch-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.ch-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes chDot {
+  0%, 80%, 100% {
+    transform: scale(0.7);
+    opacity: 0.5;
+  }
+  40% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ch-dots i {
+    animation: none;
+  }
+}
+.ch-conn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 2px;
+  font-size: 12px;
+}
+.ch-conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ch-conn-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex: none;
+}
+.ch-conn-pill.is-on {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+.ch-conn-pill.is-on .ch-conn-dot {
+  background: #10b981;
+}
+.ch-conn-pill.is-off {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+.ch-conn-pill.is-off .ch-conn-dot {
+  background: #f59e0b;
+}
+.ch-conn-pill.is-bad {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.ch-conn-pill.is-bad .ch-conn-dot {
+  background: #dc2626;
+}
+.ch-conn-result {
+  color: #64748b;
+}
+.ch-conn-result.is-ok {
+  color: #047857;
+}
+.ch-conn-result.is-bad {
+  color: #b91c1c;
+}
+@media (max-width: 640px) {
+  .ch-starters {
+    margin-left: 0;
+  }
+}

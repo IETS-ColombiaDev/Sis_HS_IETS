@@ -63,3 +63,40 @@ test("asistente: el asistente de navegación lleva a preguntar por conceptos", a
   }
   expectClean(errors);
 });
+
+test("asistente: se ve como un chat y dice si está conectado al modelo de IA", async ({ page }) => {
+  const errors = watchErrors(page);
+  await loginAs(page, "superadmin", "/chat");
+  await settle(page);
+  const status = await (await page.request.get("/api/status")).json();
+  test.skip(status.ai_enabled, "Este caso verifica el aviso de falta de conexión.");
+
+  // El asistente saluda en una burbuja y la caja de mensaje está lista.
+  const welcome = page.getByTestId("chat-welcome");
+  await expect(welcome).toContainText("Soy el asistente del sistema");
+  await expect(welcome.getByTestId("chat-degraded")).toContainText("no estoy conectado a un modelo de IA");
+  await expect(page.getByTestId("chat-send")).toBeDisabled();
+
+  // La conexión se ve siempre: sin llave, lo dice y ofrece conectar.
+  const conn = page.getByTestId("chat-connection");
+  await expect(conn).toHaveAttribute("data-state", "off");
+  await expect(conn).toContainText("Sin conexión con el modelo de IA");
+
+  // La respuesta dice que no la redactó el modelo de IA.
+  await page.getByLabel("Pregunta para el asistente").fill("¿Qué es el cribado y cómo se calcula?");
+  await page.getByTestId("chat-send").click();
+  await expect(page.getByTestId("chat-answer-no-ai").last()).toContainText("sin modelo de IA", { timeout: 30_000 });
+
+  if (process.env.SHOTS_OUT) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.screenshot({ path: `${process.env.SHOTS_OUT}/chat_conversacion.png` });
+    await page.getByRole("button", { name: "Nueva conversación" }).click();
+    await page.screenshot({ path: `${process.env.SHOTS_OUT}/chat_bienvenida.png` });
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+
+  // Quien administra llega al panel donde se conecta.
+  await conn.getByTestId("chat-connection-setup").click();
+  await expect(page).toHaveURL(/configuracion\?tab=ia/);
+  expectClean(errors);
+});
