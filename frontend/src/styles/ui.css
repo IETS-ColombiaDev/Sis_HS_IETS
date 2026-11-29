@@ -1244,3 +1244,92 @@ form > .fb-public-note:first-child {
   font-size: 12px;
   color: #64748b;
 }
+
+/* Configuración: revisión automática e historial de cambios. */
+.cfg-check {
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #10b981;
+  border-radius: 12px;
+  background: #fff;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  font-size: 13px;
+}
+.cfg-check.has-attention {
+  border-left-color: #f59e0b;
+}
+.cfg-check.is-error {
+  border-left-color: #dc2626;
+  color: #b91c1c;
+}
+.cfg-check-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.cfg-check-head strong {
+  display: block;
+  font-size: 15px;
+  color: #0f172a;
+}
+.cfg-check-head span {
+  color: #475569;
+}
+.cfg-check-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cfg-check-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.cfg-check-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid #f1f5f9;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.cfg-check-list li.is-critico {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+.cfg-check-list li.is-aviso {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+.cfg-check-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.cfg-check-text strong {
+  display: block;
+  color: #0f172a;
+}
+.cfg-check-text span {
+  color: #475569;
+  overflow-wrap: anywhere;
+}
+.cfg-check-server {
+  font-size: 12px;
+  color: #64748b;
+}
+.cfg-history-note {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #475569;
+}
+.cfg-history-subject {
+  font-size: 12px;
+  color: #64748b;
+  overflow-wrap: anywhere;
+}

@@ -63,6 +63,53 @@ def _apply_ai_runtime(db: Session) -> None:
     scan_trace.load_from_db(db)
 
 
+AI_PROVIDERS = ("auto", "minimax", "gemini", "off")
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+MAX_KEY_CHARS = 400
+MAX_MODEL_CHARS = 120
+# Campos del panel y a que evento de la bitacora pertenece cada uno.
+_AI_FIELDS = ("ai_provider", "minimax_model", "gemini_model", "ai_ocr_enabled", "ai_web_enabled")
+_AI_KEYS = ("minimax_api_key", "gemini_api_key")
+_SOURCE_KEYS = ("openfda_api_key", "ncbi_api_key")
+_SCAN_FIELDS = ("scan_max_tokens", "scan_max_pages", "scan_fetch_timeout", "scan_child_timeout", "scan_ai_timeout",
+                "scan_retries", "scan_pause_ms")
+
+
+def _audit(db: Session, action: str, entity_id: str, changes: dict, user: User) -> None:
+    """Deja en la bitácora un cambio de configuración. Nunca recibe el valor de una llave."""
+    from ..audit import record_action
+
+    if changes:
+        record_action(db, entity_type="config", entity_id=entity_id, action=action, new_value={**changes, "actor": user.email})
+        db.commit()
+
+
+def _key_change(new: str | None, had: bool) -> str | None:
+    """Qué pasó con una llave, sin su valor: configurada, reemplazada o eliminada."""
+    if new is None:
+        return None
+    if not new.strip():
+        return "eliminada" if had else None
+    return "reemplazada" if had else "configurada"
+
+
+def _validate_config(payload: ConfigUpdate) -> None:
+    if payload.ai_provider is not None and (payload.ai_provider or "auto").strip().lower() not in AI_PROVIDERS:
+        raise HTTPException(status_code=422, detail="Proveedor de IA no reconocido. Use automático, MiniMax, Gemini o apagada.")
+    for field in (*_AI_KEYS, *_SOURCE_KEYS):
+        value = getattr(payload, field)
+        if value is not None and len(value) > MAX_KEY_CHARS:
+            raise HTTPException(status_code=422, detail=f"La llave supera el máximo de {MAX_KEY_CHARS} caracteres.")
+        if value is not None and value.strip() and any(ch.isspace() for ch in value.strip()):
+            raise HTTPException(status_code=422, detail="La llave no puede tener espacios: revise que la copió completa y sin saltos de línea.")
+    for field in ("minimax_model", "gemini_model"):
+        value = getattr(payload, field)
+        if value is not None and len(value) > MAX_MODEL_CHARS:
+            raise HTTPException(status_code=422, detail=f"El nombre del modelo supera el máximo de {MAX_MODEL_CHARS} caracteres.")
+    if payload.ncbi_email is not None and payload.ncbi_email.strip() and not _EMAIL_RE.match(payload.ncbi_email.strip()):
+        raise HTTPException(status_code=422, detail="El correo de contacto para NCBI no tiene un formato válido.")
+
+
 def _build_config_out(db: Session) -> ConfigOut:
     cfg = settings_store.load_ai_config(db)
     ingest = settings_store.load_ingest_keys(db)
@@ -131,6 +178,36 @@ def update_config(
     db: Session = Depends(get_db),
     user: User = Depends(require_permission(P_CONFIG_MANAGE)),
 ):
+    _validate_config(payload)
+    before = settings_store.load_ai_config(db)
+    before_keys = settings_store.load_ingest_keys(db)
+    prompts_before = prompt_store.current()
+    ai_changes: dict = {}
+    for field, old_key in (("ai_provider", "provider"), ("minimax_model", "minimax_model"), ("gemini_model", "gemini_model"),
+                           ("ai_ocr_enabled", "ocr_enabled"), ("ai_web_enabled", "web_enabled")):
+        new = getattr(payload, field)
+        if new is None:
+            continue
+        new = new.strip().lower() if field == "ai_provider" else new.strip() if isinstance(new, str) else bool(new)
+        old = before[old_key] if not isinstance(new, bool) else bool(before[old_key])
+        if (new or ("auto" if field == "ai_provider" else new)) != (old or ("auto" if field == "ai_provider" else old)):
+            ai_changes[field] = f"{old or '-'} → {new or '-'}" if not isinstance(new, bool) else new
+    for field, had in (("minimax_api_key", bool(before["minimax_api_key"])), ("gemini_api_key", bool(before["gemini_api_key"]))):
+        change = _key_change(getattr(payload, field), had)
+        if change:
+            ai_changes[field.replace("_api_key", "_llave")] = change
+    source_changes: dict = {}
+    for field in _SOURCE_KEYS:
+        change = _key_change(getattr(payload, field), bool(before_keys[field]))
+        if change:
+            source_changes[field.replace("_api_key", "_llave")] = change
+    if payload.ncbi_email is not None and payload.ncbi_email.strip() != (before_keys["ncbi_email"] or ""):
+        source_changes["ncbi_email"] = payload.ncbi_email.strip() or "(vacío)"
+    scan_changes = {
+        field: f"{prompts_before.get(field.removeprefix('scan_'))} → {getattr(payload, field)}"
+        for field in _SCAN_FIELDS
+        if getattr(payload, field) is not None and prompts_before.get(field.removeprefix("scan_")) != getattr(payload, field)
+    }
     if payload.gemini_api_key is not None:
         settings_store.set_value(db, settings_store.GEMINI_API_KEY, payload.gemini_api_key.strip())
     if payload.gemini_model is not None:
@@ -163,9 +240,28 @@ def update_config(
             pause_ms=payload.scan_pause_ms,
         )
 
+    _audit(db, "config:ai", "ia", ai_changes, user)
+    _audit(db, "config:source_keys", "llaves_fuentes", source_changes, user)
+    _audit(db, "config:scan_limits", "vigilancia", scan_changes, user)
     _apply_ai_runtime(db)
     _apply_ingest_keys(db)
     return _build_config_out(db)
+
+
+@router.get("/checklist")
+def config_checklist(db: Session = Depends(get_db), user: User = Depends(require_permission(P_CONFIG_MANAGE))):
+    """Revisión de la configuración: qué está listo, qué falta y qué es un riesgo, con la pestaña donde se arregla."""
+    from .. import config_health
+
+    return config_health.checklist(db)
+
+
+@router.get("/history")
+def config_history(db: Session = Depends(get_db), user: User = Depends(require_permission(P_CONFIG_MANAGE))):
+    """Últimos cambios de configuración: quién, cuándo y qué. Nunca incluye el valor de una llave."""
+    from .. import config_health
+
+    return config_health.history(db)
 
 
 @router.post("/test", response_model=GeminiTestOut)
@@ -195,17 +291,26 @@ def detect_models(
     db: Session = Depends(get_db),
     user: User = Depends(require_permission(P_CONFIG_MANAGE)),
 ):
-    result = ai_service.detect_best_models()
+    who = ai_service.provider()
+    if who in ("auto", "off"):
+        who = ai_service.active_provider() or ("gemini" if gemini_service.has_key() and not minimax_service.has_key() else "minimax")
+    name = ai_service.PROVIDER_NAMES.get(who, who)
+    if who == "gemini":
+        models = gemini_service.list_available_models() if gemini_service.is_enabled() else []
+        chosen = gemini_service.detect_model(force=True) or "" if gemini_service.is_enabled() else ""
+        result = {"model": chosen, "available_models": models}
+    else:
+        result = ai_service.detect_best_models()
     return GeminiTestOut(
-        ok=result.get("ok", False),
+        ok=bool(result.get("model")),
         message=(
             f"Mejor modelo disponible: {result.get('model')}"
             if result.get("model")
-            else "No se pudo detectar un modelo MiniMax."
+            else f"No se pudo detectar un modelo de {name}. Revise que la llave esté guardada."
         ),
         model=result.get("model", ""),
         available_models=result.get("available_models", []),
-        provider="minimax",
+        provider=who,
     )
 
 
@@ -279,12 +384,17 @@ def update_prompts(
         max_pages=payload.max_pages,
         max_chars=payload.max_chars,
     )
+    _audit(db, "config:prompts", "prompts", {
+        "sistema": payload.system is not None, "usuario": payload.user is not None,
+        **{k: v for k, v in (("max_tokens", payload.max_tokens), ("max_pages", payload.max_pages), ("max_chars", payload.max_chars)) if v is not None},
+    }, user)
     return _prompt_out()
 
 
 @router.post("/prompts/reset", response_model=ScanPromptOut)
 def reset_prompts(db: Session = Depends(get_db), user: User = Depends(require_permission(P_CONFIG_MANAGE))):
     prompt_store.reset_to_defaults(db)
+    _audit(db, "config:prompts_reset", "prompts", {"restaurado": True}, user)
     return _prompt_out()
 
 
@@ -315,16 +425,20 @@ def update_source_options(
     from .. import source_profile
 
     try:
-        return source_profile.save_options(db, payload)
+        out = source_profile.save_options(db, payload)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    _audit(db, "config:source_options", "parametros_fuentes", {"listas": sorted(str(k) for k in (payload or {}))[:20]}, user)
+    return out
 
 
 @router.post("/source-options/reset")
 def reset_source_options(db: Session = Depends(get_db), user: User = Depends(require_permission(P_CONFIG_MANAGE))):
     from .. import source_profile
 
-    return source_profile.reset_options(db)
+    out = source_profile.reset_options(db)
+    _audit(db, "config:source_options_reset", "parametros_fuentes", {"restaurado": True}, user)
+    return out
 
 
 @router.get("/web-search")
@@ -410,6 +524,7 @@ def test_web_search(
 @router.post("/usage/reset", response_model=ConfigOut)
 def reset_usage(db: Session = Depends(get_db), user: User = Depends(require_permission(P_CONFIG_MANAGE))):
     usage_meter.reset(db)
+    _audit(db, "config:usage_reset", "ia", {"contador": "reiniciado"}, user)
     return _build_config_out(db)
 
 
@@ -422,6 +537,7 @@ def list_scan_traces(db: Session = Depends(get_db), user: User = Depends(require
 @router.post("/scan-traces/clear")
 def clear_scan_traces(db: Session = Depends(get_db), user: User = Depends(require_permission(P_CONFIG_MANAGE))):
     scan_trace.clear(db)
+    _audit(db, "config:scan_traces_clear", "vigilancia", {"trazas": "borradas"}, user)
     return {"ok": True, "cleared": True}
 
 
