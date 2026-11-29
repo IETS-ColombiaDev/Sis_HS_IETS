@@ -286,6 +286,14 @@ class FindingUpdate(BaseModel):
     published_date: str | None = None
     status: str | None = None
     screening_score: int | None = Field(None, ge=0, le=100)
+    # Por qué se cambia el estado (por ejemplo, el motivo del descarte). Queda en la historia.
+    reason: str | None = Field(None, max_length=500)
+
+
+class FindingBulkStatusIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=200)
+    status: str
+    reason: str = Field(default="", max_length=500)
 
 
 class FindingOut(FindingBase):

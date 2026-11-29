@@ -23,13 +23,21 @@ import { LoadingBlock } from "../components/Spinner";
 import EmptyState from "../components/EmptyState";
 import { PERM } from "../constants/methodology";
 import { GLOSSARY } from "../constants/glossary";
+import { downloadFromApi } from "../utils/download";
 import { t, tr, ts } from "../i18n";
 
 const HORIZONS = ["emergente", "transicional", "inminente"];
 const TYPES = ["medicamento", "dispositivo", "digital", "otro"];
 const STATUSES = ["nuevo", "revisado", "priorizado", "descartado"];
 const PAGE = 100;
-const EMPTY_FILTERS = { q: "", horizon: "", technology_type: "", status: "" };
+const EMPTY_FILTERS = { q: "", horizon: "", technology_type: "", status: "", source_id: "", high: "" };
+const SORTS = [
+  ["recientes", t("Más recientes")],
+  ["cribado", t("Mayor cribado")],
+  ["antiguas", t("Más antiguas")],
+  ["titulo", t("Título (A-Z)")],
+];
+const BULK_MAX = 200;
 // Etiquetas de los valores: el valor en español es el que se guarda y se envía al servidor.
 const HORIZON_NAME = { emergente: t("emergente"), transicional: t("transicional"), inminente: t("inminente") };
 const TYPE_NAME = { medicamento: t("medicamento"), dispositivo: t("dispositivo"), digital: t("digital"), otro: t("otro") };
@@ -64,6 +72,13 @@ export default function Findings() {
   const [enhancingId, setEnhancingId] = useState(null);
   const [confirmDel, setConfirmDel] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [sort, setSort] = useState("recientes");
+  const [selected, setSelected] = useState([]);
+  // Descartar pide un motivo (opcional): `discard` guarda las señales que se van a descartar.
+  const [discard, setDiscard] = useState(null);
+  const [discardReason, setDiscardReason] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const debounce = useRef(null);
 
   // La busqueda de texto espera a que el usuario deje de escribir.
@@ -74,7 +89,14 @@ export default function Findings() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
 
-  const params = useMemo(() => Object.fromEntries(Object.entries(query).filter(([, v]) => v)), [query]);
+  const threshold = stats?.threshold ?? 70;
+  const params = useMemo(() => {
+    const { high, ...rest } = query;
+    const out = Object.fromEntries(Object.entries(rest).filter(([, v]) => v));
+    if (high) out.min_score = threshold;
+    if (sort !== "recientes") out.sort = sort;
+    return out;
+  }, [query, sort, threshold]);
 
   const load = useCallback(async () => {
     try {
@@ -84,6 +106,8 @@ export default function Findings() {
       ]);
       setFindings(list.data);
       setStats(st.data);
+      // La selección solo conserva lo que sigue a la vista.
+      setSelected((prev) => prev.filter((id) => list.data.some((f) => f.id === id)));
     } catch (e) {
       if (firstLoad.current) toast.error(apiError(e, t("No se pudieron cargar las señales")));
     } finally {
@@ -144,9 +168,14 @@ export default function Findings() {
     }
   };
 
-  const quickStatus = async (f, newStatus) => {
+  const quickStatus = async (f, newStatus, reason) => {
+    if (newStatus === "descartado" && f.status !== "descartado" && reason === undefined) {
+      setDiscardReason("");
+      setDiscard([f]);
+      return;
+    }
     try {
-      const { data } = await api.put(`/findings/${f.id}`, { status: newStatus });
+      const { data } = await api.put(`/findings/${f.id}`, { status: newStatus, reason: reason || undefined });
       toast.success(t("Marcada como {status}", { status: STATUS_NAME[newStatus] || newStatus }));
       if (detail?.id === f.id) setDetail(data);
       load();
@@ -154,6 +183,49 @@ export default function Findings() {
       toast.error(apiError(e, t("No se pudo actualizar")));
     }
   };
+
+  const bulkStatus = async (ids, newStatus, reason = "") => {
+    setBulkBusy(true);
+    try {
+      const { data } = await api.post("/findings/bulk-status", { ids, status: newStatus, reason });
+      toast.success(
+        data.unchanged
+          ? t("{n} señal(es) marcadas como {status}; {m} ya lo estaban.", { n: data.changed, status: STATUS_NAME[newStatus] || newStatus, m: data.unchanged })
+          : t("{n} señal(es) marcadas como {status}.", { n: data.changed, status: STATUS_NAME[newStatus] || newStatus })
+      );
+      setSelected([]);
+      load();
+    } catch (e) {
+      toast.error(apiError(e, t("No se pudo actualizar")));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const confirmDiscard = async () => {
+    const targets = discard || [];
+    const reason = discardReason.trim();
+    setDiscard(null);
+    if (targets.length === 1) await quickStatus(targets[0], "descartado", reason);
+    else if (targets.length > 1) await bulkStatus(targets.map((f) => f.id), "descartado", reason);
+  };
+
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      await downloadFromApi(api, "/findings/export", "senales_capturadas.csv", { params });
+      toast.success(t("Señales descargadas. La descarga quedó en la bitácora."));
+    } catch (e) {
+      toast.error(apiError(e, t("No se pudieron descargar las señales")));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const toggle = (id) => setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < BULK_MAX ? [...prev, id] : prev));
+  const allShown = findings.length > 0 && findings.slice(0, BULK_MAX).every((f) => selected.includes(f.id));
+  const toggleAll = () => setSelected(allShown ? [] : findings.slice(0, BULK_MAX).map((f) => f.id));
+  const selectedRows = findings.filter((f) => selected.includes(f.id));
 
   const generateRec = async (f) => {
     setGenId(f.id);
@@ -205,6 +277,21 @@ export default function Findings() {
   const hasFilters = Object.values(filters).some(Boolean);
 
   const columns = [
+    ...(isEditor
+      ? [
+          {
+            key: "select",
+            width: 40,
+            mobileLabel: t("Seleccionar"),
+            label: (
+              <input type="checkbox" checked={allShown} onChange={toggleAll} aria-label={t("Seleccionar todas las señales a la vista")} data-testid="findings-select-all" />
+            ),
+            render: (f) => (
+              <input type="checkbox" checked={selected.includes(f.id)} onChange={() => toggle(f.id)} aria-label={t("Seleccionar {title}", { title: f.title })} />
+            ),
+          },
+        ]
+      : []),
     {
       key: "title",
       label: t("Señal tecnológica"),
@@ -303,6 +390,9 @@ export default function Findings() {
           { label: t("En revisión"), value: counts.revisado || 0, hint: t("Señales ya leídas por el equipo, pendientes de decidir si se siguen.") },
           { label: t("A seguir"), value: counts.priorizado || 0, color: "#10B981", hint: t("Marcadas para seguimiento (estado 'priorizado'). No es la priorización oficial P1-P6.") },
           { label: t("Cribado alto"), value: stats?.high_priority || 0, sub: `>= ${stats?.threshold ?? 70}`, color: "#EF4444", hint: GLOSSARY.fb_cribado },
+          ...(stats?.stale_new
+            ? [{ label: t("Nuevas sin revisar"), value: stats.stale_new, sub: t("hace más de {n} días", { n: stats.stale_days }), color: "#B45309", hint: t("Señales nuevas que nadie ha revisado en ese tiempo. Ordene por «Más antiguas» para verlas primero."), testId: "findings-kpi-atrasadas" }]
+            : []),
         ]}
       />
 
@@ -328,7 +418,23 @@ export default function Findings() {
             <option value="">{t("Todos los estados")}</option>
             {STATUSES.map((s) => <option key={s} value={s}>{STATUS_NAME[s]}</option>)}
           </select>
+          {(stats?.sources || []).length > 1 && (
+            <select value={filters.source_id} onChange={(e) => setFilters({ ...filters, source_id: e.target.value })} className="filter-select" aria-label={t("Filtrar por fuente")} style={{ maxWidth: 220 }}>
+              <option value="">{t("Todas las fuentes")}</option>
+              {stats.sources.map((src) => <option key={src.id} value={src.id}>{`${src.title} (${src.count})`}</option>)}
+            </select>
+          )}
+          <label className="fb-check" title={t("Solo las señales con puntaje de cribado desde {n}.", { n: threshold })}>
+            <input type="checkbox" checked={Boolean(filters.high)} onChange={(e) => setFilters({ ...filters, high: e.target.checked ? "1" : "" })} data-testid="findings-high" />
+            {t("Solo cribado alto")}
+          </label>
+          <select value={sort} onChange={(e) => setSort(e.target.value)} className="filter-select" aria-label={t("Ordenar señales")} data-testid="findings-sort">
+            {SORTS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+          </select>
           {hasFilters && <Button size="sm" variant="ghost" onClick={() => setFilters(EMPTY_FILTERS)}>{t("Limpiar")}</Button>}
+          <HintButton size="sm" variant="outline" hint={t("Descarga en CSV las señales que cumplen los filtros (hasta 5.000). Queda en la bitácora.")} loading={exporting} onClick={exportCsv} data-testid="findings-export">
+            {t("Descargar CSV")}
+          </HintButton>
           <div style={{ display: "flex", gap: 4, background: "#F1F5F9", padding: 4, borderRadius: 8 }}>
             <button type="button" className={`view-toggle${view === "kanban" ? " active" : ""}`} onClick={() => setView("kanban")}>{t("Tablero##vista")}</button>
             <button type="button" className={`view-toggle${view === "table" ? " active" : ""}`} onClick={() => setView("table")}>{t("Tabla")}</button>
@@ -359,9 +465,21 @@ export default function Findings() {
       ) : view === "kanban" ? (
         <TriageBoard findings={findings} isEditor={isEditor} onOpen={setDetail} onStatus={quickStatus} onGenerate={generateRec} counts={query.status ? null : counts} />
       ) : (
-        <Card padding={0}>
-          <DataTable stack columns={columns} rows={findings.map((f) => ({ key: f.id, data: f }))} minWidth={980} />
-        </Card>
+        <>
+          {isEditor && selected.length > 0 && (
+            <div className="fb-bulk" role="region" aria-label={t("Acciones sobre las señales seleccionadas")} data-testid="findings-bulk">
+              <strong>{t("{n} seleccionada(s)", { n: selected.length })}</strong>
+              <Button size="sm" variant="secondary" loading={bulkBusy} onClick={() => bulkStatus(selected, "revisado")}>{t("Marcar revisadas")}</Button>
+              <Button size="sm" variant="secondary" loading={bulkBusy} onClick={() => bulkStatus(selected, "priorizado")}>{t("Marcar a seguir")}</Button>
+              <Button size="sm" variant="secondary" loading={bulkBusy} onClick={() => { setDiscardReason(""); setDiscard(selectedRows); }} data-testid="findings-bulk-discard">{t("Descartar…")}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected([])}>{t("Quitar selección")}</Button>
+              {selected.length >= BULK_MAX && <span className="fb-bulk-note">{t("Máximo {n} por vez.", { n: BULK_MAX })}</span>}
+            </div>
+          )}
+          <Card padding={0}>
+            <DataTable stack columns={columns} rows={findings.map((f) => ({ key: f.id, data: f }))} minWidth={1020} />
+          </Card>
+        </>
       )}
 
       {findings.length < total && (
@@ -425,6 +543,39 @@ export default function Findings() {
                 {aiOn ? "" : t("La IA no está configurada: el enriquecimiento automático no está disponible.")}
               </p>
             )}
+          </>
+        )}
+      </Modal>
+
+      <Modal
+        open={!!discard}
+        onClose={() => setDiscard(null)}
+        title={discard?.length > 1 ? t("Descartar {n} señales", { n: discard.length }) : t("Descartar señal")}
+        width={520}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDiscard(null)}>{t("Cancelar")}</Button>
+            <Button onClick={confirmDiscard} data-testid="findings-discard-confirm">{t("Descartar")}</Button>
+          </>
+        }
+      >
+        {discard && (
+          <>
+            <p style={{ fontSize: 14, marginTop: 0, overflowWrap: "anywhere" }}>
+              {discard.length > 1
+                ? t("Se marcarán como descartadas {n} señales. No se borran: siguen en el sistema y se pueden recuperar cambiando su estado.", { n: discard.length })
+                : t('Se marcará como descartada "{title}". No se borra: sigue en el sistema y se puede recuperar cambiando su estado.', { title: discard[0]?.title?.slice(0, 140) })}
+            </p>
+            <Textarea
+              id="findings-discard-reason"
+              label={t("Motivo (opcional)")}
+              help={t("Queda en la historia de la señal: sirve para saber después por qué se descartó y para detectar fuentes que traen ruido.")}
+              placeholder={t("Por ejemplo: nota de prensa sin tecnología, duplicada, fuera del alcance")}
+              rows={2}
+              maxLength={500}
+              value={discardReason}
+              onChange={(e) => setDiscardReason(e.target.value)}
+            />
           </>
         )}
       </Modal>

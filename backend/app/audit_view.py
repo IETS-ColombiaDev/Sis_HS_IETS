@@ -56,6 +56,9 @@ ACTION_LABELS = {
     "config:web_search": "Cambio en la búsqueda web",
     "config:horizon_rules": "Cambio en las reglas de horizonte",
     "audit:export": "Descarga de la bitácora",
+    "finding:status": "Cambio de estado de una señal",
+    "finding:bulk_status": "Cambio de estado de varias señales",
+    "finding:export": "Descarga de señales capturadas",
     **BUSINESS_LABELS,
 }
 ENTITY_LABELS = {

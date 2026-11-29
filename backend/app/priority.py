@@ -86,6 +86,57 @@ def screening_threshold(db=None) -> int:
     return int(screening_weights(db)["queue_threshold"])
 
 
+def explain_screening_score(
+    *,
+    horizon: str = "",
+    technology_type: str = "",
+    phase: str = "",
+    therapeutic_area: str = "",
+    summary: str = "",
+    technology: str = "",
+    title: str = "",
+    weights: dict | None = None,
+) -> list[dict]:
+    """El cribado criterio por criterio: que suma, cuanto y por que si o por que no."""
+    w = weights or DEFAULTS
+    items: list[dict] = []
+
+    def add(key: str, label: str, points: int, earned: bool, detail: str) -> None:
+        items.append({"key": key, "label": label, "points": int(points) if earned else 0, "max": int(points), "earned": bool(earned), "detail": detail})
+
+    h = (horizon or "").lower().strip()
+    known = h in ("inminente", "transicional", "emergente")
+    best = max(int(w["points_inminente"]), int(w["points_transicional"]), int(w["points_emergente"]))
+    add("horizonte", "Horizonte", int(w[f"points_{h}"]) if known else best, known,
+        f"Horizonte {h}." if known else "Sin horizonte asignado.")
+
+    t = (technology_type or "").lower().strip()
+    in_list = bool(t) and t in _words(w["tech_types"])
+    add("tipo", "Tipo de tecnología", int(w["points_tech_type"]), in_list,
+        f"El tipo «{t}» está en la lista que suma." if in_list else "El tipo no está en la lista que suma.")
+
+    blob = f"{phase} {title} {technology} {summary}".lower()
+    regulatory = next((x for x in _words(w["keywords_regulatory"]) if x in blob), "")
+    trial = "" if regulatory else next((x for x in _words(w["keywords_trial"]) if x in blob), "")
+    add("regulatorio", "Hito regulatorio o fase III", int(w["points_regulatory"]), bool(regulatory),
+        f"Menciona «{regulatory}»." if regulatory else "No menciona fase III, aprobación ni un regulador.")
+    add("ensayo", "Fase II o ensayo", int(w["points_trial"]), bool(trial),
+        f"Menciona «{trial}»." if trial else
+        ("No suma: ya sumó el hito regulatorio." if regulatory else "No menciona fase II ni un ensayo."))
+
+    has_area = bool((therapeutic_area or "").strip())
+    add("area", "Área terapéutica", int(w["points_area"]), has_area,
+        "Tiene área terapéutica." if has_area else "Sin área terapéutica.")
+    length = len((summary or "").strip())
+    minimum = int(w["summary_min_chars"])
+    add("resumen", "Resumen suficiente", int(w["points_summary"]), length >= minimum,
+        f"El resumen tiene {length} caracteres (mínimo {minimum}).")
+    identified = bool((technology or "").strip()) and technology.lower() not in (title or "").lower()
+    add("identificada", "Tecnología identificada", int(w["points_identified"]), identified,
+        "La tecnología está identificada aparte del título." if identified else "La tecnología no está identificada aparte del título.")
+    return items
+
+
 def compute_screening_score(
     *,
     horizon: str = "",
@@ -98,30 +149,11 @@ def compute_screening_score(
     weights: dict | None = None,
 ) -> int:
     """Heuristica transparente de cribado alineada con senales de horizon scanning."""
-    w = weights or DEFAULTS
-    score = 0
-    h = (horizon or "").lower().strip()
-    if h in ("inminente", "transicional", "emergente"):
-        score += int(w[f"points_{h}"])
-
-    t = (technology_type or "").lower().strip()
-    if t and t in _words(w["tech_types"]):
-        score += int(w["points_tech_type"])
-
-    blob = f"{phase} {title} {technology} {summary}".lower()
-    if any(x in blob for x in _words(w["keywords_regulatory"])):
-        score += int(w["points_regulatory"])
-    elif any(x in blob for x in _words(w["keywords_trial"])):
-        score += int(w["points_trial"])
-
-    if (therapeutic_area or "").strip():
-        score += int(w["points_area"])
-    if len((summary or "").strip()) >= int(w["summary_min_chars"]):
-        score += int(w["points_summary"])
-    if (technology or "").strip() and technology.lower() not in (title or "").lower():
-        score += int(w["points_identified"])
-
-    return min(100, max(0, score))
+    items = explain_screening_score(
+        horizon=horizon, technology_type=technology_type, phase=phase, therapeutic_area=therapeutic_area,
+        summary=summary, technology=technology, title=title, weights=weights,
+    )
+    return min(100, max(0, sum(item["points"] for item in items)))
 
 
 def is_queue_highlight(score: int, threshold: int | None = None) -> bool:

@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.26.0 · actualizada el 28 de noviembre de 2026 (modelo analítico que avisa cuándo conviene calibrar, se calibra solo, no aplica una calibración que empeora y guarda el historial) |
+| **Versión del sistema** | 7.27.0 · actualizada el 29 de noviembre de 2026 (señales capturadas: orden, acciones en bloque, motivo de descarte, desglose del puntaje de cribado, historia de la señal y descarga) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1018,6 +1018,17 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
 
 ---
 
+
+### Señales capturadas: orden, acciones en bloque, motivo de descarte, desglose del cribado e historia (versión 7.27.0)
+
+- **Más filtros y orden:** por fuente (con el número de señales de cada una), «Solo cribado alto» y orden por más recientes, mayor cribado, más antiguas o título. La búsqueda exige todas las palabras y también busca en el área terapéutica y en el nombre de la fuente.
+- **Acciones en bloque:** en la vista de tabla se seleccionan varias señales (hasta 200) y se marcan revisadas, a seguir o descartadas de una vez.
+- **Motivo al descartar:** al descartar una señal o varias, el sistema pide un motivo opcional. Descartar no borra.
+- **Por qué tiene ese puntaje:** la ficha muestra el cribado criterio por criterio, con lo que suma cada uno y por qué sí o por qué no.
+- **Historia de la señal:** la ficha lista la captura, las ediciones (qué campos cambiaron) y cada cambio de estado con su motivo, fecha y persona.
+- **Nuevas sin revisar:** aparece un indicador cuando hay señales nuevas que nadie ha revisado en más de 30 días.
+- **Descargar CSV** de las señales que cumplen los filtros (hasta 5.000). La descarga queda en la bitácora.
+- **Más rápida:** la lista hace tres consultas en total en lugar de tres por señal.
 
 ### Modelo analítico que avisa cuándo calibrar y se calibra solo (versión 7.26.0)
 
