@@ -32,6 +32,7 @@ import {
   useTechDeepLink,
 } from "../utils/techLink";
 import { t, tr, ts, fmtDate, fmtDateTime } from "../i18n";
+import AiSuggest from "../components/AiSuggest";
 import "./prioritization.css";
 import "./evaluation.css";
 
@@ -1145,6 +1146,14 @@ export default function Evaluation() {
                       />
                     ) : (
                       <>
+                        {editable && (
+                          <AiSuggest
+                            entity="evaluation_doc"
+                            entityId={doc.id}
+                            values={body}
+                            onApply={(field, value) => setBody((b) => ({ ...b, [field]: value }))}
+                          />
+                        )}
                         {groups.map((group) => (
                           <section key={group.title} className="eval-field-group">
                             <h4>{group.title}</h4>

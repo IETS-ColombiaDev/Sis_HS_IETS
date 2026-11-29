@@ -16,6 +16,7 @@ import DataTable from "../components/DataTable";
 import TriageBoard, { ScreeningScore } from "../components/TriageBoard";
 import FindingDetailModal from "../components/FindingDetailModal";
 import LinkReport from "../components/LinkReport";
+import AiSuggest from "../components/AiSuggest";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { Input, Textarea, Select } from "../components/Field";
 import Modal from "../components/Modal";
@@ -520,6 +521,13 @@ export default function Findings() {
         {form && (
           <>
             {formError && <p className="public-submit-error" role="alert">{formError}</p>}
+            <AiSuggest
+              entity="finding"
+              entityId={form.id}
+              values={{ title: form.title, technology: form.technology, summary: form.summary, technology_type: form.technology_type, horizon: form.horizon, phase: form.phase, therapeutic_area: form.therapeutic_area }}
+              onApply={(field, value) => setForm((f) => ({ ...f, [field]: value }))}
+              formatValue={(field, value) => (field === "technology_type" ? TYPE_NAME[value] || value : field === "horizon" ? HORIZON_NAME[value] || value : value)}
+            />
             <Input id="finding-title" label={t("Título")} required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
             <Input id="finding-technology" label={t("Tecnología")} value={form.technology || ""} onChange={(e) => setForm({ ...form, technology: e.target.value })} />
             <Textarea id="finding-summary" label={t("Resumen / evidencia")} value={form.summary || ""} onChange={(e) => setForm({ ...form, summary: e.target.value })} rows={3} />

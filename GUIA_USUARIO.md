@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.29.0 · actualizada el 29 de noviembre de 2026 (asistente con aspecto de chat, estado de la conexión con el modelo de IA a la vista, prueba de conexión y motivo cuando no responde) |
+| **Versión del sistema** | 7.30.0 · actualizada el 29 de noviembre de 2026 (botón «Sugerir con IA» en la ficha de la señal y en el expediente: propone, explica de dónde sale cada valor y aprende de lo que se aplica) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1018,6 +1018,15 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
 
 ---
 
+
+### «Sugerir con IA»: el sistema propone cómo rellenar los campos y aprende de lo que se aplica (versión 7.30.0)
+
+- **Un botón en el formulario:** en «Editar ficha de señal» y en el expediente de Evaluación aparece «Sugerir con IA». Al pulsarlo, el sistema propone un valor para cada campo, con la razón.
+- **Tres fuentes que trabajan en equipo:** el modelo de IA, el modelo del sistema (lo aprendido de las señales parecidas que el equipo ya guardó) y las reglas (lo que se deduce del texto, como la fase). Cada propuesta dice de cuál salió. Cuando dos coinciden, se marca «Coinciden», que es la señal más fuerte. Si no coinciden, se muestra la otra como alternativa.
+- **Funciona sin modelo de IA:** el botón pasa a llamarse «Sugerir con el modelo del sistema» y propone con lo aprendido y las reglas.
+- **Usted decide:** cada propuesta se aplica o se descarta, una por una o todas. Nada se guarda solo: aplicar pone el valor en el formulario y se guarda como siempre. Las propuestas que cambiarían algo ya escrito se marcan y van al final.
+- **El sistema aprende:** cada aplicar o descartar queda registrado. Con 8 decisiones o más por fuente en un campo, el sistema prefiere ahí la fuente que el equipo más aplica («Preferido por lo aprendido»). El resumen está en Configuración › Inteligencia.
+- **En el expediente:** la IA redacta borradores solo de los campos vacíos, con los datos de la tecnología, y escribe «Por completar» cuando falta un dato. Nunca propone cifras presupuestales ni notas reservadas. Sin IA, solo llena lo que sale de datos ya registrados (indicación, fase y ensayos).
 
 ### Asistente: se ve como un chat y dice si está conectado al modelo de IA (versión 7.29.0)
 
