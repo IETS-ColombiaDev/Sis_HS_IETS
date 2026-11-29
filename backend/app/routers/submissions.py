@@ -151,12 +151,19 @@ def public_submit(payload: SubmissionPublicIn, request: Request, db: Session = D
         # funcionado para no ensenarle el filtro.
         return SubmissionPublicAck(id=0, status="recibida", message="Postulación recibida.")
 
+    from .. import public_site
+
+    if not public_site.page_enabled(db, "postular"):
+        raise HTTPException(status_code=404, detail="El formulario de postulación no está disponible en este momento.")
     ip = _client_ip(request)
     _rate_limit(ip)
     captcha = _verify_recaptcha(payload.recaptcha_token, ip)
 
     try:
-        row = create_submission(db, payload.model_dump(), ip=ip, captcha=captcha)
+        data = public_site.check_submission(db, payload.model_dump())
+        row = create_submission(db, data, ip=ip, captcha=captcha)
+    except public_site.PublicSiteError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except SubmissionRuleError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     # RF-02-F: el cruce con la web se completa en segundo plano.

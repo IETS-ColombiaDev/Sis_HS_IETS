@@ -275,6 +275,7 @@ export default function ReviewerPortal() {
 
   return (
     <PublicShell
+      page="revisar"
       wide={state?.access === "granted"}
       kicker={t("Revisión por pares")}
       title={t("Expediente asignado")}

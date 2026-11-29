@@ -263,4 +263,8 @@ export default {
   "Quién": "Who",
   "Historial de cambios": "Change history",
   "Quién cambió qué en la configuración y cuándo.": "Who changed what in the configuration and when.",
+
+  // Páginas públicas administrables (7.31.0)
+  "Páginas públicas": "Public pages",
+  "Encender o apagar cada página pública, cambiar sus textos, campos y logo, y copiar sus enlaces.": "Switch each public page on or off, change its texts, fields and logo, and copy its links.",
 };

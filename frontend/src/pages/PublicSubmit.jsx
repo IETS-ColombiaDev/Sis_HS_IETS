@@ -4,6 +4,7 @@ import axios from "axios";
 import Button from "../components/Button";
 import { Input, Textarea, Select } from "../components/Field";
 import PublicShell from "../components/PublicShell";
+import { submitMode, usePublicSite } from "../branding/publicSite";
 import { t, ts, fmtDate } from "../i18n";
 import "./submissions.css";
 
@@ -120,6 +121,14 @@ export default function PublicSubmit() {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  // Lo que el panel de administración fijó para los campos configurables.
+  const site = usePublicSite();
+  const mode = (field) => submitMode(site, field);
+  const shown = (field) => mode(field) !== "oculto";
+  const needed = (field) => mode(field) === "obligatorio";
+  const anyComplementary = ["manufacturer", "development_phase", "mechanism"].some(shown);
+  const anyRequired = ["manufacturer", "development_phase", "mechanism"].some(needed);
+
   const submit = async (e) => {
     e.preventDefault();
     setError("");
@@ -177,6 +186,7 @@ export default function PublicSubmit() {
 
   return (
     <PublicShell
+      page="postular"
       kicker={t("Canal reactivo")}
       title={t("Postular una tecnología sanitaria")}
       lead={t("La postulación no entra sola al catálogo metodológico: el equipo del IETS la revisa, con declaración de conflicto de interés, antes de asignarla a un ciclo.")}
@@ -260,14 +270,20 @@ export default function PublicSubmit() {
             />
           </fieldset>
 
+          {anyComplementary && (
           <fieldset className="ps-section">
             <legend><span>2</span> {t("Información complementaria")}</legend>
             <p className="fb-public-note" data-testid="complementary-note">
-              {t("Estos campos son opcionales. Si no tiene el dato, puede escribir «No disponible».")}
+              {anyRequired
+                ? t("Los campos marcados con * son obligatorios; los demás son opcionales.")
+                : t("Estos campos son opcionales. Si no tiene el dato, puede escribir «No disponible».")}
             </p>
             <div className="form-two-col">
-              <Input id="ps-manufacturer" label={t("Fabricante o desarrollador")} value={form.manufacturer} onChange={set("manufacturer")} />
-              <Select id="ps-phase" label={t("Fase de desarrollo")} hint={HINTS.development_phase} value={form.development_phase} onChange={set("development_phase")}>
+              {shown("manufacturer") && (
+                <Input id="ps-manufacturer" label={t("Fabricante o desarrollador")} required={needed("manufacturer")} value={form.manufacturer} onChange={set("manufacturer")} />
+              )}
+              {shown("development_phase") && (
+              <Select id="ps-phase" label={t("Fase de desarrollo")} hint={HINTS.development_phase} required={needed("development_phase")} value={form.development_phase} onChange={set("development_phase")}>
                 <option value="">{t("Seleccione...")}</option>
                 <option value="Fase II">{t("Fase II")}</option>
                 <option value="Fase III">{t("Fase III")}</option>
@@ -276,9 +292,13 @@ export default function PublicSubmit() {
                 <option value="Otro">{t("Otro")}</option>
                 <option value="No disponible">{t("No disponible")}</option>
               </Select>
+              )}
             </div>
-            <Textarea id="ps-mechanism" label={t("Mecanismo de acción")} hint={HINTS.mechanism} rows={3} value={form.mechanism} onChange={set("mechanism")} />
+            {shown("mechanism") && (
+              <Textarea id="ps-mechanism" label={t("Mecanismo de acción")} hint={HINTS.mechanism} required={needed("mechanism")} rows={3} value={form.mechanism} onChange={set("mechanism")} />
+            )}
           </fieldset>
+          )}
 
           <fieldset className="ps-section">
             <legend><span>3</span> {t("Conflicto de interés")}</legend>
@@ -298,10 +318,14 @@ export default function PublicSubmit() {
           <fieldset className="ps-section">
             <legend><span>4</span> {t("Sus datos de contacto")}</legend>
             <div className="form-two-col">
-              <Input id="ps-name" label={t("Su nombre")} value={form.submitter_name} onChange={set("submitter_name")} help={t("Opcional.")} />
+              {shown("submitter_name") && (
+                <Input id="ps-name" label={t("Su nombre")} required={needed("submitter_name")} value={form.submitter_name} onChange={set("submitter_name")} help={needed("submitter_name") ? undefined : t("Opcional.")} />
+              )}
               <Input id="ps-email" label={t("Correo")} type="email" required value={form.submitter_email} onChange={set("submitter_email")} help={t("Le escribimos solo sobre esta postulación.")} />
             </div>
-            <Input id="ps-org" label={t("Organización")} value={form.submitter_org} onChange={set("submitter_org")} help={t("Opcional.")} />
+            {shown("submitter_org") && (
+              <Input id="ps-org" label={t("Organización")} required={needed("submitter_org")} value={form.submitter_org} onChange={set("submitter_org")} help={needed("submitter_org") ? undefined : t("Opcional.")} />
+            )}
           </fieldset>
           <div className="honeypot" aria-hidden="true">
             <input tabIndex={-1} autoComplete="off" value={form.website} onChange={set("website")} />

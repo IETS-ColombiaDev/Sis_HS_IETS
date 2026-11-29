@@ -9,7 +9,7 @@ from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
-from .. import strategy_service
+from .. import public_site, strategy_service
 from ..config import settings
 from ..database import get_db
 from ..strategy_service import StrategyRuleError
@@ -51,6 +51,19 @@ def _rate_limit(request: Request, bucket: str = "", limit: int | None = None) ->
             _hits.pop(stale, None)
 
 
+def _require_page(db: Session, key: str) -> None:
+    """Una página apagada desde el panel no responde: ni la pantalla ni su API."""
+    if not public_site.page_enabled(db, key):
+        raise HTTPException(status_code=404, detail="Esta página pública no está disponible en este momento.")
+
+
+@router.get("/site")
+def site(response: Response, db: Session = Depends(get_db)):
+    """Qué páginas públicas están encendidas, sus textos, los campos y el logo. Sin datos internos."""
+    response.headers["Cache-Control"] = "no-cache"
+    return public_site.public_view(db)
+
+
 def _cacheable(response: Response) -> None:
     response.headers["Cache-Control"] = f"public, max-age={CACHE_SECONDS}"
 
@@ -65,6 +78,7 @@ def _check_filters(phase: str, sort: str) -> None:
 @router.get("/strategy/stats", response_model=PublicStatsOut)
 def public_stats(request: Request, response: Response, db: Session = Depends(get_db)):
     _rate_limit(request)
+    _require_page(db, "transparencia")
     data = strategy_service.public_stats(db)
     if "budget" in data or "comparators" in data:
         raise HTTPException(status_code=500, detail="la vista pública no puede filtrar modelaciones")
@@ -88,6 +102,7 @@ def search_fiches(
 ):
     """Buscador avanzado de expedientes publicos (RF18). El total va en `X-Total-Count`."""
     _rate_limit(request)
+    _require_page(db, "expedientes")
     _check_filters(phase, sort)
     items, total = strategy_service.search_public_fiches(
         db, q=q, cluster_id=cluster_id, tech_type_id=tech_type_id, phase=phase, year=year,
@@ -102,6 +117,7 @@ def search_fiches(
 def fiche_filters(request: Request, response: Response, db: Session = Depends(get_db)):
     """Opciones de filtro con al menos una ficha publica (cluster, tipologia, fase, ano)."""
     _rate_limit(request)
+    _require_page(db, "expedientes")
     _cacheable(response)
     return strategy_service.public_fiche_filters(db)
 
@@ -119,6 +135,7 @@ def export_catalog(
 ):
     """El catalogo publico (con los filtros aplicados) en CSV: datos abiertos, sin campos restringidos."""
     _rate_limit(request, "export", MAX_EXPORTS)
+    _require_page(db, "expedientes")
     _check_filters(phase, sort)
     base = (settings.public_base_url or str(request.base_url)).rstrip("/")
     rows = strategy_service.public_export_rows(
@@ -136,11 +153,23 @@ def export_catalog(
     )
 
 
+def _fiche(db: Session, technology_id: int) -> dict:
+    """La ficha con solo los campos que el panel dejó publicar."""
+    data = strategy_service.public_fiche(db, technology_id)
+    data["body"] = public_site.filter_fiche_body(db, data.get("body") or {})
+    data["field_labels"] = {key: label for key, label in (data.get("field_labels") or {}).items() if key in data["body"]}
+    # Con el buscador apagado, la ficha no enlaza a otras.
+    if not public_site.page_enabled(db, "expedientes"):
+        data["related"] = []
+    return data
+
+
 @router.get("/technologies/{technology_id}", response_model=PublicFicheOut)
 def get_fiche(technology_id: int, request: Request, db: Session = Depends(get_db)):
     _rate_limit(request)
+    _require_page(db, "ficha")
     try:
-        return PublicFicheOut(**strategy_service.public_fiche(db, technology_id))
+        return PublicFicheOut(**_fiche(db, technology_id))
     except StrategyRuleError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -148,8 +177,9 @@ def get_fiche(technology_id: int, request: Request, db: Session = Depends(get_db
 @router.get("/technologies/{technology_id}/export")
 def export_fiche(technology_id: int, request: Request, format: str = "html", db: Session = Depends(get_db)):
     _rate_limit(request, "export", MAX_EXPORTS)
+    _require_page(db, "ficha")
     try:
-        data = strategy_service.public_fiche(db, technology_id)
+        data = _fiche(db, technology_id)
     except StrategyRuleError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     html = strategy_service.render_public_fiche_html(data)

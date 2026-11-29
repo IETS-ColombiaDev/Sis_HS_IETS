@@ -1885,3 +1885,37 @@ en local devolvió JSON válido en 2,3 s para una señal de ejemplo.
 - El aprendizaje decide a quién creerle; todavía no reentrena las reglas ni las palabras clave.
 - Pendientes pedidos por el usuario que siguen abiertos: administrar las páginas públicas desde el panel y la
   revisión de CRUD y de Configuración de punta a punta.
+
+## Páginas públicas administrables (29-11-2026, versión 7.31.0)
+
+**Por qué.** El usuario pidió manejar desde el panel de administración las páginas públicas: encenderlas, apagarlas,
+cambiar textos, campos y logos, y obtener sus enlaces.
+
+**Servidor** (`public_site.py`, nuevo; sin migración: `AppMeta` `public.site` y `public.logo`).
+
+- `PAGES`: `expedientes`, `ficha`, `transparencia`, `postular`, `revisar` (esta última con `can_disable` falso).
+- `normalize(data, strict)`: con `strict` (al guardar) un valor inválido es un error 422; sin él (al leer) se ignora,
+  así una configuración dañada vuelve a lo de fábrica. Reglas: la ficha no se apaga sola, `NEVER_PUBLIC` nunca se
+  publica, al menos un campo en la ficha, textos sin HTML y con tope (`TEXT_MAX`).
+- `save` aplica solo lo que llega y devuelve `diff` para la bitácora (sin textos largos).
+- Aplicación en el servidor: `routers/public_catalog._require_page` (404 si la página está apagada), `_fiche` filtra
+  el cuerpo con `filter_fiche_body` y vacía `related` si el buscador está apagado; `routers/submissions.public_submit`
+  responde 404 si `postular` está apagada y pasa por `check_submission` (obligatorios y ocultos).
+- Rutas: `GET /api/public/site` (pública), `GET|PUT /api/config/public-site`, `POST .../reset`,
+  `PUT|DELETE .../logo`. Eventos `config:public_site`, `config:public_site_reset`, `config:public_logo`.
+
+**Interfaz.** `branding/publicSite.js` (`usePublicSite`, una sola petición por carga, con copia en el navegador);
+`PublicShell` recibe `page` y aplica apagado, título, entrada, aviso, menú, pie y logo; `PublicSubmit` oculta o exige
+los campos configurables; `components/PublicSitePanel.jsx` es el panel (encender y apagar guarda de inmediato; textos y
+campos se guardan con el botón).
+
+**Pruebas.** `tests/test_paginas_publicas_admin.py` (9) y `e2e/paginas_publicas_admin.spec.js` (1, con un visitante
+sin sesión en otro navegador).
+
+**Pendientes.**
+
+- Los textos propios no tienen traducción: se muestran igual en español e inglés.
+- No se puede reordenar ni renombrar los campos de la ficha, ni agregar campos nuevos al formulario.
+- El nombre «Escaneo de Horizonte · IETS Colombia» del encabezado público sigue fijo.
+- El enlace usa `PUBLIC_BASE_URL` si está definida en el servidor; si no, la dirección con la que se abrió el panel.
+- Sigue pendiente la revisión de CRUD y de Configuración de punta a punta que pidió el usuario.

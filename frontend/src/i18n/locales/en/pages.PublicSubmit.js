@@ -86,4 +86,7 @@ export default {
   "Le escribimos solo sobre esta postulación.": "We will only write to you about this submission.",
   "Organización": "Organization",
   "Enviar postulación": "Send submission",
+
+  // Páginas públicas administrables (7.31.0)
+  "Los campos marcados con * son obligatorios; los demás son opcionales.": "Fields marked with * are required; the rest are optional.",
 };
