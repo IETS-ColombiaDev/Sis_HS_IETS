@@ -124,6 +124,11 @@ def _retrieve_context(
 
 
 MESSAGE_MAX = 4000
+# Entrada interna de `ChatMessage.refs` con el dato de cómo se produjo la respuesta (no se muestra como referencia).
+META_REF = "respuesta"
+# Una persona puede probar la conexión con el modelo de IA una vez cada tantos segundos.
+PING_EVERY_SECONDS = 15
+_last_ping: dict[str, float] = {}
 TITLE_MAX = 120
 HISTORY_FOR_AI = 20
 
@@ -176,7 +181,13 @@ def _messages_out(db: Session, messages: list[ChatMessage]) -> list[ChatMessageO
     out = []
     for m in messages:
         item = ChatMessageOut.model_validate(m)
-        item.refs = m.refs or []
+        refs = m.refs or []
+        meta = next((r for r in refs if isinstance(r, dict) and r.get("type") == META_REF), None)
+        item.refs = [r for r in refs if not (isinstance(r, dict) and r.get("type") == META_REF)]
+        if meta is not None:
+            item.ai_used = bool(meta.get("ai_used"))
+            item.ai_error = str(meta.get("error") or "")
+            item.model = str(meta.get("model") or "")
         item.feedback = m.feedback or ""
         item.remembered = m.id in remembered
         out.append(item)
@@ -379,6 +390,7 @@ def _answer(db: Session, session: ChatSession, question: str, user: User, langua
             )
             context = f"{node_ctx}\n\n{context}"
             used = [session.node_key, *used]
+    ai_service._last_error.set("")
     try:
         answer_text, model = ai_service.chat_answer(
             question, context, history, language=language, fallback=_plain_answer(known, found, language)
@@ -391,12 +403,16 @@ def _answer(db: Session, session: ChatSession, question: str, user: User, langua
             detail="El asistente no pudo responder. Su pregunta quedó guardada: pulse Reintentar.",
         ) from exc
 
+    # El modelo puede venir con nombre aunque haya fallado: manda el error que dejo la generacion.
+    error = ai_service.last_error()
+    ai_used = bool(model) and "fallback" not in str(model) and not error
+    meta = {"type": META_REF, "id": 0, "origin": "meta", "ai_used": ai_used, "model": model or "", "error": error}
     assistant_msg = ChatMessage(
         session_id=session.id,
         role="assistant",
         content=answer_text,
         sources_used=", ".join(used[:8]),
-        refs=refs[:24],
+        refs=[*refs[:24], meta],
     )
     db.add(assistant_msg)
     assistant_service.memory_mark_used(db, memory)
@@ -490,6 +506,28 @@ def retry_answer(
     )
 
 
+@router.get("/connection")
+def connection(user: User = Depends(get_current_user)):
+    """Si el asistente está conectado a un modelo de IA y, si no, por qué. No llama al proveedor."""
+    return ai_service.connection()
+
+
+@router.post("/connection/test")
+def test_connection(user: User = Depends(get_current_user)):
+    """Le hace una pregunta mínima al modelo de IA: dice si respondió, en cuánto tiempo y, si no, por qué."""
+    import time
+
+    now = time.monotonic()
+    last = _last_ping.get(user.email, 0.0)
+    if last and now - last < PING_EVERY_SECONDS:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Espere {int(PING_EVERY_SECONDS - (now - last)) + 1} segundos antes de probar la conexión otra vez.",
+        )
+    _last_ping[user.email] = now
+    return ai_service.ping()
+
+
 @router.get("/suggestions")
 def suggestions(
     path: str = Query("", max_length=80),
@@ -579,7 +617,7 @@ def remember_answer(
 ):
     """Guarda una respuesta en la memoria del asistente, para que la use en preguntas futuras de todo el equipo."""
     message, session = _own_message(db, user, message_id)
-    refs = message.refs or []
+    refs = [r for r in (message.refs or []) if not (isinstance(r, dict) and r.get("type") == META_REF)]
     try:
         entry = assistant_service.memory_create(
             db,
