@@ -20,4 +20,12 @@ export default {
   "Corregir título, resumen y clasificación de la señal": "Correct the signal's title, summary and classification",
   "Estado de triage": "Triage status",
   "Preguntar al asistente sobre esta señal": "Ask the assistant about this signal",
+
+  // Señales robustas (7.27.0)
+  "Por qué tiene {n} puntos de cribado": "Why it has {n} screening points",
+  "destacada (desde {n})": "highlighted (from {n})",
+  "se destaca desde {n}": "highlighted from {n}",
+  "El cribado solo ordena la cola. Los puntos se cambian en Configuración › Gobierno metodológico.": "Screening only orders the queue. The points are changed in Settings › Methodological governance.",
+  "Historia de la señal": "Signal history",
+  "{n} evento(s)": "{n} event(s)",
 };

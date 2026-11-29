@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import api from "../api/client";
 import Modal from "./Modal";
 import Button from "./Button";
 import HintButton from "./HintButton";
@@ -10,7 +12,7 @@ import { TermLabel } from "./InfoTip";
 import { ScreeningScore } from "./TriageBoard";
 import { HORIZON_LABELS, STATUS_LABELS } from "../constants/methodology";
 import { GLOSSARY } from "../constants/glossary";
-import { intlLocale, t } from "../i18n";
+import { fmtDateTime, intlLocale, t, ts } from "../i18n";
 
 const STATUSES = ["nuevo", "revisado", "priorizado", "descartado"];
 // Etiquetas de los valores: el valor en español es el que se guarda y se envía al servidor.
@@ -66,6 +68,8 @@ export default function FindingDetailModal({
         <DL label={t("Fuente")} value={finding.source_title} />
         <DL label={t("Capturada")} value={finding.created_at ? new Date(finding.created_at).toLocaleString(intlLocale()) : ""} />
         <DL label={t("Informes")} value={finding.recommendations_count ? t("{n} recomendación(es)", { n: finding.recommendations_count }) : ""} />
+
+        <ScoreAndHistory finding={finding} />
 
         <SignalLinkInfo
           url={finding.link || finding.url}
@@ -141,6 +145,65 @@ export default function FindingDetailModal({
         <NotesPanel entityType="finding" entityId={finding.id} />
       </div>
     </Modal>
+  );
+}
+
+/** Por qué la señal tiene ese puntaje de cribado y qué le ha pasado. Se consultan al abrir la ficha. */
+function ScoreAndHistory({ finding }) {
+  const [score, setScore] = useState(null);
+  const [history, setHistory] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    setScore(null);
+    setHistory(null);
+    api.get(`/findings/${finding.id}/score`).then(({ data }) => alive && setScore(data)).catch(() => {});
+    api.get(`/findings/${finding.id}/history`).then(({ data }) => alive && setHistory(data)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [finding.id, finding.updated_at, finding.status]);
+
+  return (
+    <>
+      {score && (
+        <details className="fd-block" data-testid="finding-score">
+          <summary>
+            {t("Por qué tiene {n} puntos de cribado", { n: score.score })}
+            <span className="fd-sub">{score.highlighted ? t("destacada (desde {n})", { n: score.threshold }) : t("se destaca desde {n}", { n: score.threshold })}</span>
+          </summary>
+          <ul className="fd-score">
+            {score.items.map((item) => (
+              <li key={item.key} className={item.earned ? "is-earned" : ""}>
+                <span className="fd-points">{item.earned ? `+${item.points}` : `0 / ${item.max}`}</span>
+                <span>
+                  <strong>{ts(item.label)}</strong>
+                  <em>{ts(item.detail)}</em>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="fd-note">{t("El cribado solo ordena la cola. Los puntos se cambian en Configuración › Gobierno metodológico.")}</p>
+        </details>
+      )}
+      {history && history.length > 0 && (
+        <details className="fd-block" data-testid="finding-history">
+          <summary>
+            {t("Historia de la señal")}
+            <span className="fd-sub">{t("{n} evento(s)", { n: history.length })}</span>
+          </summary>
+          <ol className="fd-history">
+            {history.map((h) => (
+              <li key={h.id}>
+                <strong>{ts(h.label)}</strong>
+                {h.detail ? <span> · {ts(h.detail)}</span> : null}
+                <em>{fmtDateTime(h.at)} · {h.actor}</em>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </>
   );
 }
 

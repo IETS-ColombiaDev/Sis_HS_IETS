@@ -1744,3 +1744,39 @@ convenía calibrar ni qué había pasado en cada calibración, y una calibració
 - La calibración solo ajusta vecinos y confianza mínima; no aprende palabras clave nuevas para los clústeres ni usa
   las respuestas marcadas 👎 en el asistente.
 - No hay aviso por correo ni alerta temprana cuando el nivel pasa a urgente: solo la tarjeta, Analítica y el asistente.
+
+## Señales robustas: filtros, bloque, motivo, desglose del cribado e historia (29-11-2026, versión 7.27.0)
+
+**Por qué.** La lista hacía tres consultas por señal, el cambio de estado no guardaba motivo ni se podía hacer en bloque,
+nadie podía ver por qué una señal tenía su puntaje de cribado y no había forma de descargar lo filtrado.
+
+**Servidor** (`routers/findings.py`, `priority.py`; sin migración).
+
+- `priority.explain_screening_score`: el cribado criterio por criterio. `compute_screening_score` ahora suma ese mismo
+  desglose, así que la explicación y el puntaje guardado no pueden divergir.
+- `_filter_args` / `_filtered`: `min_score`, `link_type`, `has_report`, `created_from`, `created_to`; la búsqueda exige
+  cada palabra y mira también el área terapéutica y el título de la fuente. `sort`: `recientes`, `antiguas`,
+  `cribado`, `titulo` (`FINDING_SORTS`). La lista devuelve `X-Total-Count`.
+- `_to_out_many`: tecnología, informes y notas de toda la página en tres consultas.
+- `/stats` agrega `by_horizon`, `by_type`, `sources` (sin el propio filtro de fuente), `stale_new` y `stale_days`
+  (`STALE_NEW_DAYS` = 30).
+- `_set_status` registra `finding:status` con estado anterior, nuevo y motivo. `FindingUpdate.reason`.
+- `POST /api/findings/bulk-status` (hasta 200; evento resumen `finding:bulk_status`).
+- `GET /api/findings/export` (CSV, hasta `EXPORT_LIMIT` = 5.000, evento `finding:export`), declarado antes de
+  `/{finding_id}`.
+- `GET /api/findings/{id}/score` y `GET /api/findings/{id}/history` (lee la bitácora de la señal: `create`, `update`
+  con los campos de `HISTORY_FIELDS` y `finding:status`).
+- `MAX_LENGTHS`: un valor más largo que su columna da 422 con el nombre del campo.
+
+**Interfaz.** `Findings.jsx`: filtro de fuente, «Solo cribado alto», orden, descarga, columna de selección, barra de
+bloque y diálogo de descarte con motivo. `FindingDetailModal.jsx`: `ScoreAndHistory`. Traducciones en
+`pages.Findings.js`, `components.FindingDetailModal.js` y `server.findings.js` (nuevo).
+
+**Pruebas.** `tests/test_senales_robustas.py` (8) y `e2e/senales_robustas.spec.js` (1).
+
+**Pendientes.**
+
+- Las acciones en bloque solo están en la vista de tabla, no en el tablero.
+- Los filtros de la pantalla no quedan en la dirección: no se pueden compartir ni sobreviven a una recarga.
+- Los filtros por tipo de enlace, con informe y por fechas existen en el servidor pero la pantalla aún no los ofrece.
+- El motivo de descarte queda en la historia; no hay todavía un resumen de motivos por fuente.
