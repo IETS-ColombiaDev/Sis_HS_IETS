@@ -566,12 +566,82 @@ def live_facts(db: Session, language: str | None = None, f: dict | None = None) 
             + (f", acierto {accuracy} %" if accuracy is not None else "")
             + (f"; el equipo aceptó el {accepted} % de {f['suggestions_decided']} sugerencias." if accepted is not None else "."),
         ]
+    lines.append(calibration_advice(db, language))
     # En lista: asi se lee igual en el contexto del modelo y cuando se muestra tal cual.
     return "\n".join(f"- {line}" for line in lines if line)
 
 
+def calibration_advice(db: Session, language: str | None = None) -> str:
+    """Si conviene calibrar el modelo ahora, con el motivo y lo que hara el sistema."""
+    from . import intelligence
+
+    try:
+        health = intelligence.calibration_health(db)
+    except Exception:  # noqa: BLE001
+        log.exception("El asistente no pudo leer la salud de la calibracion")
+        db.rollback()
+        return ""
+    reason = (health.get("reasons") or [{}])[0]
+    code = reason.get("code")
+    texts = {
+        "deriva": (
+            f"el equipo confirmó {reason.get('accepted_pct')} % de las últimas {reason.get('decided')} sugerencias y la calibración esperaba {reason.get('expected_pct')} %",
+            f"the team confirmed {reason.get('accepted_pct')} % of the last {reason.get('decided')} suggestions and the calibration expected {reason.get('expected_pct')} %",
+        ),
+        "nuevas": (
+            f"hay {reason.get('n')} clasificaciones nuevas desde la última calibración",
+            f"there are {reason.get('n')} new classifications since the last calibration",
+        ),
+        "antigua": (
+            f"la última calibración tiene {reason.get('days')} días y hay {reason.get('n')} clasificaciones nuevas",
+            f"the last calibration is {reason.get('days')} days old and there are {reason.get('n')} new classifications",
+        ),
+        "nunca": (
+            f"ya hay {reason.get('labeled')} señales clasificadas y el modelo nunca se ha calibrado",
+            f"there are already {reason.get('labeled')} classified signals and the model has never been calibrated",
+        ),
+        "variedad": (
+            "la última calibración no tuvo clústeres suficientes",
+            "the last calibration did not have enough clusters",
+        ),
+    }
+    if health["recommend"] and code in texts:
+        es, en = texts[code]
+        auto_es = (" El sistema la hará solo en la próxima revisión automática." if health["auto"] and code != "variedad"
+                   else " La calibración automática está apagada: debe lanzarla un superadministrador.")
+        auto_en = (" The system will run it by itself at the next automatic check." if health["auto"] and code != "variedad"
+                   else " Automatic calibration is off: a superadministrator must run it.")
+        return _pick(
+            language,
+            f"CALIBRACIÓN DEL MODELO: conviene calibrar ahora porque {es}.{auto_es} Se hace en Configuración › Inteligencia › Calibrar ahora.",
+            f"MODEL CALIBRATION: it is worth calibrating now because {en}.{auto_en} It is done in Settings › Intelligence › Calibrate now.",
+        )
+    if code == "faltan":
+        return _pick(
+            language,
+            f"CALIBRACIÓN DEL MODELO: todavía no se puede calibrar; faltan {reason.get('n')} señales clasificadas (hay {reason.get('labeled')}).",
+            f"MODEL CALIBRATION: it cannot be calibrated yet; {reason.get('n')} more classified signals are needed (there are {reason.get('labeled')}).",
+        )
+    if code == "un_cluster":
+        return _pick(
+            language,
+            "CALIBRACIÓN DEL MODELO: no se puede calibrar todavía; casi todas las señales clasificadas están en un solo clúster.",
+            "MODEL CALIBRATION: it cannot be calibrated yet; almost all classified signals are in a single cluster.",
+        )
+    if code == "al_dia":
+        return _pick(
+            language,
+            f"CALIBRACIÓN DEL MODELO: al día. Última hace {reason.get('days')} día(s); {reason.get('n')} clasificaciones nuevas desde entonces"
+            + (f" (se repite sola al llegar a {health['every']})." if health["auto"] else "."),
+            f"MODEL CALIBRATION: up to date. Last run {reason.get('days')} day(s) ago; {reason.get('n')} new classifications since then"
+            + (f" (it repeats by itself on reaching {health['every']})." if health["auto"] else "."),
+        )
+    return ""
+
+
 _DATA_WORDS = (
     "cuant", "how many", "estado actual", "como vamos", "como va", "resumen", "summary", "pendiente", "pending",
+    "conviene calibrar", "worth calibrating", "calibrar ahora", "calibrate now",
     "atraso", "backlog", "cifra", "figure", "indicador", "today", "hoy", "que falta", "what is left", "en que va",
 )
 
@@ -728,7 +798,7 @@ def suggested_questions(db: Session, language: str | None = None, path: str = ""
         if f.get("pending"):
             add("datos", f"Hay {f['pending']} señales por clasificar. ¿Por cuáles conviene empezar?",
                 f"There are {f['pending']} signals to classify. Which should I start with?")
-        if f.get("calibration_status") != "ok" or (f.get("suggestions_accepted") is not None and f["suggestions_accepted"] < 60):
+        if f.get("calibration_recommended") or f.get("calibration_status") != "ok":
             add("datos", "¿Conviene calibrar el modelo analítico ahora?", "Is it worth calibrating the analytical model now?")
         if f.get("noisy_sources") or f.get("silent_sources"):
             add("datos", "¿Qué fuentes debería activar, ajustar o pausar?", "Which sources should I activate, adjust or pause?")

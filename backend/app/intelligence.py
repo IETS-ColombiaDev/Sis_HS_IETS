@@ -865,7 +865,7 @@ def load_calibration(db: Session) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def calibrate(db: Session, *, apply: bool = True, actor: str = "sistema") -> dict:
+def calibrate(db: Session, *, apply: bool = True, actor: str = "sistema", trigger: str = "manual") -> dict:
     """Mide el acierto de cada metodo con lo ya clasificado y ajusta los parametros.
 
     Validacion dejando una fuera: cada senal clasificada se predice sin verla.
@@ -876,6 +876,7 @@ def calibrate(db: Session, *, apply: bool = True, actor: str = "sistema") -> dic
 
     sync(db)
     cfg = load_config(db)
+    before = load_calibration(db)
     idx = index(db)
     labeled = [d for d in idx.docs if d["decision"] == "clasificada"]
     labeled.sort(key=lambda d: -d["technology_id"])
@@ -979,15 +980,175 @@ def calibrate(db: Session, *, apply: bool = True, actor: str = "sistema") -> dic
             + f" Referencia: decir siempre el clúster más frecuente acertaría {int(majority * 100)} %."
         ),
     }
-    if apply:
+    out["trigger"] = trigger
+    # Contra la calibracion anterior: una automatica que empeora no cambia los parametros.
+    previous = before.get("combined_cluster_accuracy") if before.get("status") == "ok" else None
+    out["previous_combined"] = previous
+    out["delta_combined"] = round(out["combined_cluster_accuracy"] - previous, 3) if previous is not None else None
+    out["held"] = bool(
+        apply and trigger != "manual" and previous is not None
+        and out["combined_cluster_accuracy"] < previous - WORSE_TOLERANCE
+    )
+    # `held` viaja aparte del mensaje: la interfaz explica que no se aplico y por que.
+    if apply and not out["held"]:
         save_config(db, {"neighbors": best_k, "min_confidence": threshold} if chosen else {"neighbors": best_k})
         out["applied"] = True
     settings_store.set_value(db, CALIBRATION_KEY, json.dumps(out, ensure_ascii=False))
+    _remember_calibration(db, out, actor)
     record_action(db, entity_type="intelligence", entity_id="calibration", action="intelligence:calibrate",
                   new_value={k: out[k] for k in ("labeled", "neighbors", "min_confidence", "target_met", "learned_cluster_accuracy",
-                                                 "rules_cluster_accuracy", "combined_cluster_accuracy", "applied")} | {"ejecutado_por": actor})
+                                                 "rules_cluster_accuracy", "combined_cluster_accuracy", "applied", "held", "trigger")} | {"ejecutado_por": actor})
     db.commit()
     return out
+
+# --------------------------------------------------------------------------- #
+#  Salud de la calibracion: cuando conviene calibrar y que paso cada vez
+# --------------------------------------------------------------------------- #
+HISTORY_KEY = "intelligence.calibration_history"
+HISTORY_MAX = 30
+# Deriva: el equipo confirma bastante menos de lo que la calibracion esperaba.
+DRIFT_MIN_DECIDED = 10
+DRIFT_GAP = 0.15
+# Una calibracion vieja con clasificaciones nuevas tambien merece repetirse.
+STALE_DAYS = 90
+STALE_MIN_NEW = 5
+# Una calibracion automatica no se aplica si empeora el acierto mas que esto.
+WORSE_TOLERANCE = 0.02
+
+
+def calibration_history(db: Session) -> list[dict]:
+    """Calibraciones anteriores, la mas reciente primero."""
+    raw = settings_store.get_value(db, HISTORY_KEY, "")
+    try:
+        data = json.loads(raw) if raw else []
+    except (ValueError, TypeError):
+        data = []
+    return [row for row in data if isinstance(row, dict)] if isinstance(data, list) else []
+
+
+def _remember_calibration(db: Session, out: dict, actor: str) -> None:
+    entry = {
+        "at": out.get("at"), "actor": actor, "trigger": out.get("trigger") or "manual", "status": out.get("status"),
+        "labeled": out.get("labeled"), "neighbors": out.get("neighbors"), "min_confidence": out.get("min_confidence"),
+        "combined_cluster_accuracy": out.get("combined_cluster_accuracy"),
+        "learned_cluster_accuracy": out.get("learned_cluster_accuracy"),
+        "rules_cluster_accuracy": out.get("rules_cluster_accuracy"),
+        "target_met": out.get("target_met"), "applied": bool(out.get("applied")), "held": bool(out.get("held")),
+        "delta_combined": out.get("delta_combined"),
+    }
+    history = [entry, *calibration_history(db)][:HISTORY_MAX]
+    settings_store.set_value(db, HISTORY_KEY, json.dumps(history, ensure_ascii=False))
+
+
+def acceptance_since(db: Session, since: datetime | None, *, limit: int = 2000) -> dict:
+    """Sugerencias hechas desde `since` que el equipo ya decidio, y cuantas confirmo."""
+    query = db.query(AuditLog.entity_id, AuditLog.new_value).filter(
+        AuditLog.entity_type == "technologies", AuditLog.action == SUGGEST_ACTION
+    )
+    if since is not None:
+        query = query.filter(AuditLog.occurred_at >= since)
+    last: dict[int, dict] = {}
+    for entity_id, value in query.order_by(AuditLog.id.desc()).limit(limit).all():
+        if str(entity_id).isdigit() and isinstance(value, dict):
+            last.setdefault(int(entity_id), value)
+    if not last:
+        return {"decided": 0, "accepted": 0, "rate": None}
+    techs = {t.id: t for t in db.query(Technology).filter(Technology.id.in_(list(last))).all()}
+    decided = accepted = 0
+    for tid, value in last.items():
+        tech = techs.get(tid)
+        if tech is None or not tech.cluster_id or not tech.tech_type_id:
+            continue
+        decided += 1
+        accepted += bool(value.get("cluster_id")) and value.get("cluster_id") == tech.cluster_id
+    return {"decided": decided, "accepted": accepted, "rate": round(accepted / decided, 3) if decided else None}
+
+
+def _parse_when(value) -> datetime | None:
+    try:
+        return _aware(datetime.fromisoformat(str(value))) if value else None
+    except ValueError:
+        return None
+
+
+def calibration_health(db: Session) -> dict:
+    """Dice si conviene calibrar ahora y por que. Cada motivo lleva un codigo y sus cifras.
+
+    Niveles: `apagado` (las sugerencias aprendidas estan apagadas), `sin_datos`
+    (aun no hay clasificaciones suficientes), `ok`, `recomendada` y `urgente`
+    (el equipo confirma mucho menos de lo esperado).
+    """
+    cfg = load_config(db)
+    cal = load_calibration(db)
+    labeled = db.query(func.count(SignalKnowledge.id)).filter(SignalKnowledge.decision == "clasificada").scalar() or 0
+    last_at = _parse_when(cal.get("at")) if cal.get("status") == "ok" else None
+    days = (datetime.now(timezone.utc) - last_at).days if last_at else None
+    new = max(0, labeled - int(cal.get("labeled") or 0)) if cal.get("status") == "ok" else labeled
+    expected = cal.get("combined_cluster_accuracy") if cal.get("status") == "ok" else None
+    recent = acceptance_since(db, last_at) if last_at else {"decided": 0, "accepted": 0, "rate": None}
+    out = {
+        "level": "ok", "recommend": False, "reasons": [], "labeled": labeled, "new_labeled": new,
+        "needed": max(0, MIN_LABELED_TO_CALIBRATE - labeled), "last_at": last_at.isoformat() if last_at else None,
+        "days_since": days, "expected": expected, "recent": recent, "auto": bool(cfg["auto_calibrate"]),
+        "every": int(cfg["auto_calibrate_every"]), "until_auto": None,
+    }
+    if not cfg["enabled"]:
+        out["level"] = "apagado"
+        out["reasons"].append({"code": "apagado"})
+        return out
+    if labeled < MIN_LABELED_TO_CALIBRATE:
+        out["level"] = "sin_datos"
+        out["reasons"].append({"code": "faltan", "n": out["needed"], "labeled": labeled})
+        return out
+    if last_at is None:
+        tried = int(cal.get("labeled") or 0) if cal.get("status") == "insuficiente" else 0
+        if tried >= MIN_LABELED_TO_CALIBRATE and labeled <= tried:
+            # Ya se intento con estos mismos datos y casi todo esta en un cluster: repetir no cambia nada.
+            out["level"] = "sin_datos"
+            out["reasons"].append({"code": "un_cluster", "labeled": labeled})
+            return out
+        out["level"] = "recomendada"
+        out["reasons"].append({"code": "variedad" if tried >= MIN_LABELED_TO_CALIBRATE else "nunca", "labeled": labeled})
+    else:
+        out["until_auto"] = max(0, out["every"] - new)
+        if recent["decided"] >= DRIFT_MIN_DECIDED and expected is not None and recent["rate"] < expected - DRIFT_GAP:
+            out["level"] = "urgente"
+            out["reasons"].append({"code": "deriva", "decided": recent["decided"], "accepted_pct": int(round(recent["rate"] * 100)),
+                                   "expected_pct": int(round(expected * 100))})
+        if new >= out["every"]:
+            out["level"] = "urgente" if out["level"] == "urgente" else "recomendada"
+            out["reasons"].append({"code": "nuevas", "n": new, "every": out["every"]})
+        elif days is not None and days >= STALE_DAYS and new >= STALE_MIN_NEW:
+            out["level"] = "urgente" if out["level"] == "urgente" else "recomendada"
+            out["reasons"].append({"code": "antigua", "days": days, "n": new})
+    out["recommend"] = out["level"] in ("recomendada", "urgente")
+    if not out["reasons"]:
+        out["reasons"].append({"code": "al_dia", "days": days or 0, "n": new, "until": out["until_auto"] or 0})
+    return out
+
+
+def health_summary(health: dict) -> str:
+    """El primer motivo en una frase, para avisos del sistema."""
+    reason = (health.get("reasons") or [{}])[0]
+    code = reason.get("code")
+    if code == "deriva":
+        return (f"El equipo confirmó {reason['accepted_pct']} % de las últimas {reason['decided']} sugerencias; "
+                f"la calibración esperaba {reason['expected_pct']} %.")
+    if code == "nuevas":
+        return f"Hay {reason['n']} clasificaciones nuevas desde la última calibración."
+    if code == "antigua":
+        return f"La última calibración tiene {reason['days']} días y hay {reason['n']} clasificaciones nuevas."
+    if code == "nunca":
+        return f"Ya hay {reason['labeled']} señales clasificadas y el modelo nunca se ha calibrado."
+    if code == "variedad":
+        return "La última calibración no tuvo clústeres suficientes; conviene repetirla con las clasificaciones nuevas."
+    if code == "faltan":
+        return f"Faltan {reason['n']} señales clasificadas para poder calibrar."
+    if code == "un_cluster":
+        return "Casi todas las señales clasificadas están en un solo clúster: la calibración necesita ejemplos de al menos dos."
+    if code == "apagado":
+        return "Las sugerencias aprendidas están apagadas."
+    return "El modelo está calibrado y al día."
 
 
 def auto_maintain(session_factory) -> str:
@@ -1000,10 +1161,13 @@ def auto_maintain(session_factory) -> str:
         done = sync(db)
         if not cfg["auto_calibrate"]:
             return "sincronizada" if done["indexed"] or done["removed"] else ""
-        labeled = db.query(func.count(SignalKnowledge.id)).filter(SignalKnowledge.decision == "clasificada").scalar() or 0
-        previous = int(load_calibration(db).get("labeled") or 0)
-        if labeled >= MIN_LABELED_TO_CALIBRATE and labeled - previous >= cfg["auto_calibrate_every"]:
-            calibrate(db, apply=True, actor="sistema (automático)")
+        health = calibration_health(db)
+        codes = {reason["code"] for reason in health["reasons"]}
+        # Por clasificaciones nuevas, por antiguedad, por no haberse calibrado nunca o porque el equipo
+        # confirma mucho menos de lo esperado (deriva). Con casi todo en un cluster solo se repite si hay datos nuevos.
+        if health["recommend"] and codes & {"nuevas", "antigua", "nunca", "variedad", "deriva"}:
+            trigger = "deriva" if "deriva" in codes else "automatica"
+            calibrate(db, apply=True, actor="sistema (automático)", trigger=trigger)
             return "calibrada"
         return "sincronizada" if done["indexed"] or done["removed"] else ""
     except Exception:  # noqa: BLE001

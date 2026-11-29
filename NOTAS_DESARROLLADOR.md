@@ -1708,3 +1708,39 @@ enlaza a `/chat?desde=`.
   modelo igual recibe las cifras del día).
 - Con preguntas de concepto, «Encontrados por el asistente» todavía lista señales y fuentes recientes sin relación.
 - Entrega 3 del bloque: que el sistema avise cuándo calibrar, se calibre solo y guarde el historial.
+
+## Modelo que avisa cuándo calibrar, se calibra solo y guarda historial (28-11-2026, versión 7.26.0)
+
+**Por qué.** La calibración automática solo se disparaba por cantidad de clasificaciones nuevas, nadie veía cuándo
+convenía calibrar ni qué había pasado en cada calibración, y una calibración automática podía dejar peores parámetros.
+
+**Servidor** (`intelligence.py`; sin migración: todo en `settings`).
+
+- `calibration_health(db)`: nivel (`apagado`, `sin_datos`, `ok`, `recomendada`, `urgente`), `recommend` y motivos con
+  código y cifras: `faltan`, `un_cluster`, `nunca`, `variedad`, `nuevas`, `antigua`, `deriva`, `al_dia`. Constantes:
+  `DRIFT_MIN_DECIDED` (10), `DRIFT_GAP` (0,15), `STALE_DAYS` (90), `STALE_MIN_NEW` (5).
+- `acceptance_since(db, since)`: sugerencias posteriores a la última calibración que el equipo ya decidió.
+- `calibrate(trigger=)`: guarda `trigger`, `previous_combined`, `delta_combined` y `held`. Con disparador distinto de
+  `manual`, si el acierto combinado baja más de `WORSE_TOLERANCE` (0,02) no cambia la configuración (`held`).
+- `calibration_history` / `_remember_calibration`: últimas `HISTORY_MAX` (30) en `intelligence.calibration_history`.
+  Las calibraciones sin datos suficientes no entran al historial.
+- `auto_maintain` calibra cuando la salud lo recomienda (`nuevas`, `antigua`, `nunca`, `variedad`, `deriva`). Con casi
+  todo en un clúster lo intenta una vez y no insiste hasta que haya clasificaciones nuevas (`un_cluster`).
+- `health_summary(health)`: el primer motivo en una frase.
+- Rutas: `GET /api/intelligence/health`, `GET /api/intelligence/calibration/history`; `/status` incluye `health` e
+  `history`.
+- `routers/dashboard.py`: bloque `calibration` (solo superadministrador con `config:manage`; sin motivo no hay
+  tarjeta). `analytics_insights.facts`: `calibration_level`, `calibration_recommended`, `calibration_reason`,
+  `calibration_new`, `calibration_auto`; acción «Recalibrar el modelo analítico».
+- `system_knowledge.calibration_advice`: línea bilingüe que entra al estado del sistema del asistente.
+
+**Interfaz.** `IntelligencePanel.jsx`: `CalibrationHealth` (motivos por código, botón) y `CalibrationHistory`.
+
+**Pruebas.** `tests/test_modelo_autocalibra.py` (10) y una verificación más en `e2e/inteligencia.spec.js`.
+
+**Pendientes.**
+
+- La deriva compara contra el acierto combinado de la calibración; con menos de 10 sugerencias decididas no se evalúa.
+- La calibración solo ajusta vecinos y confianza mínima; no aprende palabras clave nuevas para los clústeres ni usa
+  las respuestas marcadas 👎 en el asistente.
+- No hay aviso por correo ni alerta temprana cuando el nivel pasa a urgente: solo la tarjeta, Analítica y el asistente.
