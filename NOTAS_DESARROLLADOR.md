@@ -1848,3 +1848,40 @@ proyecto; hay dependencias con números iguales (7.27.0, 7.28.0). Un reemplazo g
   sistema, y que el sistema aprenda de lo que se acepta.
 - Administrar desde el panel de administración los sitios externos (páginas públicas).
 - Revisión de que todo tenga CRUD y de que cada panel de Configuración funcione de punta a punta.
+
+## «Sugerir con IA» en los formularios (29-11-2026, versión 7.30.0)
+
+**Por qué.** El usuario pidió que la IA proponga cómo rellenar los campos «con un botón», haciendo equipo con el modelo
+del sistema, y que el sistema mejore con el uso.
+
+**Servidor** (`field_assist.py` y `routers/assist.py`, nuevos; sin migración).
+
+- `suggest_finding`: tres propuestas por campo. `_rules` (fase con `strategy_service._phase_bucket`, horizonte por fase,
+  tipo por palabras), `_learned` (voto por parecido de las señales vecinas del índice de `intelligence`; exige
+  `MIN_SHARE` 0,5 y 2 vecinas) y `_ai_finding` (la IA ve el texto, 5 vecinas y las otras propuestas; los valores fuera
+  de catálogo se descartan).
+- `_choose`: gana el acuerdo entre fuentes; si no lo hay, la fuente preferida por el historial (`trust`); si no, IA,
+  modelo, reglas. Devuelve `agreed`, `alternatives` y `learned_preference`.
+- `suggest_doc`: solo campos vacíos de `DOC_FIELDS` (excluye `DOC_EXCLUDED`: presupuesto y notas reservadas).
+  `_doc_from_data` llena sin IA lo que sale de la tecnología.
+- `feedback` guarda `assist:feedback` (entidad, campo, origen, acción). `stats` y `trust` leen las últimas
+  `FEEDBACK_WINDOW` (3.000) decisiones; `TRUST_MIN_DECISIONS` = 8.
+- Rutas: `POST /api/assist/suggest` (permiso de quien puede guardar el formulario; no guarda nada),
+  `POST /api/assist/feedback`, `GET /api/assist/stats`. `/api/intelligence/status` incluye `field_assist`.
+- Para sumar otro formulario: su función `suggest_x`, su entrada en `ENTITY_PERMISSION` y sus campos en `feedback`.
+
+**Interfaz.** `components/AiSuggest.jsx` (+ `ai-suggest.css`): recibe `entity`, `entityId`, `values` y
+`onApply(field, value)`; el formulario debe aplicar con `setState` funcional porque «Aplicar todas» llama varias veces
+seguidas. Está en `Findings.jsx` (editar señal) y `Evaluation.jsx` (editor del expediente).
+
+**Pruebas.** `tests/test_sugerir_campos.py` (10) y `e2e/sugerir_campos.spec.js` (2). Además, una llamada real a MiniMax
+en local devolvió JSON válido en 2,3 s para una señal de ejemplo.
+
+**Pendientes.**
+
+- Llevar el botón a más formularios: clasificación en la bandeja (ya tiene su propia sugerencia), postulaciones,
+  fuentes, notas y recomendaciones.
+- La IA casi nunca devuelve la razón por campo: se muestra una razón genérica.
+- El aprendizaje decide a quién creerle; todavía no reentrena las reglas ni las palabras clave.
+- Pendientes pedidos por el usuario que siguen abiertos: administrar las páginas públicas desde el panel y la
+  revisión de CRUD y de Configuración de punta a punta.

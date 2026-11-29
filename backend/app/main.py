@@ -33,6 +33,7 @@ from .database import (
     run_schema_migrations,
 )
 from .routers import (
+    assist,
     audit as audit_router,
     auth,
     backup,
@@ -491,6 +492,7 @@ def _apply_security_headers(request: Request, response) -> None:
 
 ROUTERS = (
     auth,
+    assist,
     backup,
     system,
     config_router,

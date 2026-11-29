@@ -1,0 +1,153 @@
+/* Botón «Sugerir con IA» y sus propuestas. Prefijo ais-. */
+.ais {
+  margin: 0 0 14px;
+}
+.ais-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.ais-button {
+  border-color: #c4b5fd !important;
+  color: #5b21b6 !important;
+  background: linear-gradient(135deg, #faf5ff, #eff6ff) !important;
+  font-weight: 700;
+}
+.ais-button:hover:not(:disabled) {
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18);
+}
+.ais-hint {
+  font-size: 12px;
+  color: #64748b;
+}
+.ais-error {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #b91c1c;
+}
+.ais-panel {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid #ddd6fe;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #faf5ff 0%, #fff 60%);
+}
+.ais-note {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #4c1d95;
+}
+.ais-all {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.ais-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ais-list li {
+  padding: 10px 12px;
+  border: 1px solid #e9d5ff;
+  border-radius: 10px;
+  background: #fff;
+}
+.ais-list li.is-aplicada {
+  border-color: #a7f3d0;
+  background: #f7fefb;
+}
+.ais-list li.is-descartada {
+  opacity: 0.6;
+}
+.ais-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.ais-origin {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+}
+.ais-origin.is-ia {
+  border-color: #ddd6fe;
+  background: #f5f3ff;
+  color: #5b21b6;
+}
+.ais-origin.is-modelo {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1e40af;
+}
+.ais-origin.is-agreed {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+.ais-origin.is-learned {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+.ais-origin.is-change {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.ais-value {
+  margin: 6px 0 2px;
+  font-size: 14px;
+  color: #0f172a;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ais-current,
+.ais-reason,
+.ais-alt,
+.ais-learn,
+.ais-done {
+  margin: 2px 0;
+  font-size: 12px;
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+.ais-learn {
+  margin-top: 8px;
+}
+.ais-done {
+  display: inline-block;
+  margin-top: 4px;
+  font-weight: 600;
+  color: #047857;
+}
+.ais-list li.is-descartada .ais-done {
+  color: #64748b;
+}
+.ais-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.ais-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: #1d4ed8;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ais-link:disabled {
+  color: #94a3b8;
+  cursor: default;
+}

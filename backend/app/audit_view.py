@@ -65,6 +65,8 @@ ACTION_LABELS = {
     "config:scan_traces_clear": "Trazas de vigilancia borradas",
     "config:horizon_rules": "Cambio en las reglas de horizonte",
     "audit:export": "Descarga de la bitácora",
+    "assist:suggest": "Sugerencia de campos",
+    "assist:feedback": "Propuesta de campo aplicada o descartada",
     "finding:status": "Cambio de estado de una señal",
     "finding:bulk_status": "Cambio de estado de varias señales",
     "finding:export": "Descarga de señales capturadas",
