@@ -191,4 +191,10 @@ export default {
   "Solo medida": "Measured only",
   "Una calibración automática que baja el acierto no se aplica: se conservan los parámetros anteriores.": "An automatic calibration that lowers accuracy is not applied: the previous parameters are kept.",
   "No se aplicó: el acierto combinado bajaría de {antes} a {ahora}. Se conservan los parámetros anteriores.": "Not applied: combined accuracy would drop from {antes} to {ahora}. The previous parameters are kept.",
+
+  // Sugerencias de campos (7.30.0)
+  "Sugerencias de campos («Sugerir con IA»)": "Field suggestions («Suggest with AI»)",
+  "El equipo aplicó {n} de {total} propuestas ({pct}).": "The team applied {n} of {total} proposals ({pct}).",
+  "Con {n} decisiones o más por fuente en un campo, el sistema prefiere ahí la fuente que el equipo más aplica.": "With {n} or more decisions per source in a field, the system prefers there the source the team applies most.",
+  "Todavía nadie ha aplicado o descartado propuestas. El botón está en la ficha de la señal y en el expediente de evaluación.": "Nobody has applied or dismissed proposals yet. The button is in the signal record and in the evaluation dossier.",
 };

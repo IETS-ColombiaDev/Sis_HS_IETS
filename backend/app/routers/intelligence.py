@@ -8,7 +8,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import ai_service, analytics_insights, intelligence, signal_window
+from .. import ai_service, analytics_insights, field_assist, intelligence, signal_window
 from ..audit import record_action
 from ..database import get_db
 from ..deps import get_current_user, require_permission
@@ -33,6 +33,7 @@ def _status(db: Session) -> dict:
         "calibration": intelligence.load_calibration(db),
         "health": intelligence.calibration_health(db),
         "history": intelligence.calibration_history(db),
+        "field_assist": field_assist.stats(db),
         "acceptance": intelligence.acceptance(db),
         "model_card": intelligence.model_card(db),
         "trace": intelligence.suggestion_trace(db),

@@ -461,6 +461,19 @@ export default function IntelligencePanel({ toast }) {
           </>
         )}
         <CalibrationHistory history={data.history} />
+        <h4 className="source-section-title">{t("Sugerencias de campos («Sugerir con IA»)")}</h4>
+        {data.field_assist?.decided > 0 ? (
+          <p style={{ fontSize: 13 }} data-testid="intel-field-assist">
+            {t("El equipo aplicó {n} de {total} propuestas ({pct}).", { n: data.field_assist.applied, total: data.field_assist.decided, pct: pct(data.field_assist.rate) })}{" "}
+            {data.field_assist.by_origin.filter((o) => o.decided > 0).map((o) => `${ts(o.label)}: ${t("{n} de {total}", { n: o.applied, total: o.decided })}`).join(" · ")}
+            {". "}
+            {t("Con {n} decisiones o más por fuente en un campo, el sistema prefiere ahí la fuente que el equipo más aplica.", { n: data.field_assist.trust_min })}
+          </p>
+        ) : (
+          <p style={{ fontSize: 13, color: "#64748b" }} data-testid="intel-field-assist">
+            {t("Todavía nadie ha aplicado o descartado propuestas. El botón está en la ficha de la señal y en el expediente de evaluación.")}
+          </p>
+        )}
         <h4 className="source-section-title">{t("Sugerencias confirmadas por el equipo")}</h4>
         {acc.decided > 0 ? (
           <p style={{ fontSize: 13 }} data-testid="intel-acceptance">
