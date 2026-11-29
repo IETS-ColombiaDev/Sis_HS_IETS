@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.27.0 · actualizada el 29 de noviembre de 2026 (señales capturadas: orden, acciones en bloque, motivo de descarte, desglose del puntaje de cribado, historia de la señal y descarga) |
+| **Versión del sistema** | 7.28.0 · actualizada el 29 de noviembre de 2026 (configuración: revisión automática de once puntos, historial de cambios, cambios de IA y llaves auditados sin guardar su valor, y validaciones) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1018,6 +1018,15 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
 
 ---
 
+
+### Configuración: revisión automática, historial de cambios y cambios auditados (versión 7.28.0)
+
+- **Revisión de la configuración:** al abrir Configuración, el sistema revisa once puntos y dice cuáles requieren atención, del más grave al que está en orden: acceso al sistema, modelo de IA, proveedor de respaldo, catálogo de fuentes, llaves de fuentes, tareas programadas, índice INVIMA, modelo analítico, persistencia y respaldo, correo saliente e identidad institucional. Cada punto explica qué pasa y trae el botón que abre el panel donde se arregla. Si todo está en orden, la revisión queda plegada.
+- **Historial de cambios** (pestaña nueva en «Datos y respaldo»): quién cambió qué y cuándo, con buscador. Incluye la configuración de IA, las llaves, los prompts, los parámetros de fuentes, las tareas programadas, la inteligencia y los catálogos metodológicos.
+- **Las llaves nunca quedan escritas:** el historial y la bitácora solo dicen si una llave se configuró, se reemplazó o se eliminó.
+- **Cambios que antes no dejaban rastro y ahora sí:** proveedor y modelo de IA, llaves de IA y de fuentes, lectura de sitios y OCR, límites de la vigilancia, prompts, parámetros de fuentes, reinicio del contador de uso y borrado de trazas.
+- **Validaciones nuevas:** un proveedor de IA que no existe, una llave con espacios o demasiado larga, un nombre de modelo demasiado largo o un correo de NCBI mal escrito se rechazan con un mensaje claro antes de guardar.
+- **«Detectar mejor modelo»** funciona con el proveedor que esté elegido; antes solo con MiniMax.
 
 ### Señales capturadas: orden, acciones en bloque, motivo de descarte, desglose del cribado e historia (versión 7.27.0)
 

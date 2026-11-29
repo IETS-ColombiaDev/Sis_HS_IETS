@@ -1780,3 +1780,38 @@ bloque y diálogo de descarte con motivo. `FindingDetailModal.jsx`: `ScoreAndHis
 - Los filtros de la pantalla no quedan en la dirección: no se pueden compartir ni sobreviven a una recarga.
 - Los filtros por tipo de enlace, con informe y por fechas existen en el servidor pero la pantalla aún no los ofrece.
 - El motivo de descarte queda en la historia; no hay todavía un resumen de motivos por fuente.
+
+## Configuración robusta: revisión automática, historial y bitácora de cambios (29-11-2026, versión 7.28.0)
+
+**Por qué.** Cambiar el proveedor de IA, una llave o los prompts no dejaba ningún evento en la bitácora; el proveedor
+aceptaba cualquier texto; «Detectar mejor modelo» solo conocía MiniMax; y no había un lugar que dijera qué le falta a la
+instalación.
+
+**Servidor** (`config_health.py`, nuevo; `routers/config.py`; sin migración).
+
+- `config_health.checklist(db)`: once puntos (`acceso`, `ia`, `ia_respaldo`, `fuentes`, `llaves_fuentes`,
+  `programacion`, `invima`, `modelo`, `respaldo`, `correo`, `identidad`), cada uno con `status` (`critico`, `aviso`,
+  `info`, `ok`), `detail` y `tab` o `to`. Cada punto se calcula aparte: si uno falla, se marca «No se pudo revisar este
+  punto» y los demás salen. Para agregar un punto: su función `_x(db)` y su entrada en `builders`.
+- `config_health.history(db)`: eventos de `CONFIG_ACTIONS` más los de los catálogos de `AUDITED_CATALOGS`. Omite la
+  siembra inicial hecha por el sistema. `_safe` oculta cualquier campo cuyo nombre parezca un secreto.
+- `routers/config.py`: `_validate_config` (proveedor en `AI_PROVIDERS`, llaves sin espacios y de hasta 400 caracteres,
+  modelo de hasta 120, correo de NCBI válido) y `_audit`. `update_config` compara contra lo guardado y registra solo lo
+  que cambió: `config:ai`, `config:source_keys`, `config:scan_limits`. De una llave solo se guarda `configurada`,
+  `reemplazada` o `eliminada` (`_key_change`). También auditan: `config:prompts`, `config:prompts_reset`,
+  `config:source_options`, `config:source_options_reset`, `config:usage_reset`, `config:scan_traces_clear`.
+- `POST /api/config/detect-models` usa el proveedor elegido (Gemini: `list_available_models` + `detect_model`).
+- Rutas nuevas: `GET /api/config/checklist` y `GET /api/config/history` (permiso `config:manage`).
+
+**Interfaz.** `components/ConfigChecklist.jsx` (`ConfigChecklist`, `ConfigHistory`); `Settings.jsx` la muestra sobre
+las pestañas y agrega la pestaña `historial`. Traducciones en `pages.Settings.js` y `server.config.js` (nuevo).
+
+**Pruebas.** `tests/test_configuracion_robusta.py` (14) y `e2e/configuracion_robusta.spec.js` (2).
+
+**Pendientes.**
+
+- El panel «Integración con IA» sigue organizado alrededor de MiniMax (llave, modelos, saldo del plan); Gemini no tiene
+  OCR ni saldo. Falta reorganizarlo como «proveedor elegido» con cada proveedor en su tarjeta.
+- `Settings.jsx` sigue teniendo los paneles de IA, llaves y prompts dentro del mismo archivo (más de mil líneas).
+- La revisión no verifica que las llaves funcionen (no llama al proveedor): solo que existan. Para eso está «Probar».
+- El detalle del historial muestra los nombres técnicos de los campos.

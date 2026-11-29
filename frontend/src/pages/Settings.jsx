@@ -18,6 +18,7 @@ import IntelligencePanel from "../components/IntelligencePanel";
 import BackupPanel from "../components/BackupPanel";
 import HorizonRulesPanel from "../components/HorizonRulesPanel";
 import BrandingPanel from "../components/BrandingPanel";
+import { ConfigChecklist, ConfigHistory } from "../components/ConfigChecklist";
 import { t, ts, intlLocale, fmtDateTime } from "../i18n";
 
 // Las pestañas, agrupadas por tema y en el orden en que se suelen configurar.
@@ -49,6 +50,7 @@ const TAB_GROUPS = [
     title: t("Datos y respaldo"),
     tabs: [
       { id: "copia_local", label: t("Persistencia (Firebase)"), icon: "save", about: t("Copia de la base, puntos de recuperación y restauración.") },
+      { id: "historial", label: t("Historial de cambios"), icon: "clock", about: t("Quién cambió qué en la configuración y cuándo.") },
     ],
   },
   {
@@ -105,9 +107,12 @@ export default function Settings() {
   const [testing, setTesting] = useState(false);
   const [detecting, setDetecting] = useState(false);
   const [banner, setBanner] = useState(null);
+  // Sube cada vez que se guarda algo: la revisión de la configuración se vuelve a calcular.
+  const [checkVersion, setCheckVersion] = useState(0);
 
   const applyCfg = (data) => {
     setCfg(data);
+    setCheckVersion((v) => v + 1);
     setModel(data.gemini_model || "");
     setMinimaxModel(data.minimax_model || "");
     setProvider(data.ai_provider || "auto");
@@ -199,7 +204,7 @@ export default function Settings() {
       const { data } = await api.post("/config/test", payload, { timeout: AI_TIMEOUT });
       setBanner({ type: data.ok ? "ok" : "error", message: ts(data.message) });
       if (data.ok) {
-        toast.success(t("Conexión {provider} verificada", { provider: who === "gemini" ? "Gemini" : "MiniMax" }));
+        toast.success(t("Conexión {provider} verificada", { provider: PROVIDER_NAMES[who] || who }));
         if (data.available_models?.length && who === "minimax") {
           setCfg((prev) => ({ ...prev, minimax_available_models: data.available_models, minimax_active_model: data.model }));
         }
@@ -219,7 +224,12 @@ export default function Settings() {
     try {
       const { data } = await api.post("/config/detect-models", null, { timeout: AI_TIMEOUT });
       setBanner({ type: data.ok ? "ok" : "error", message: ts(data.message) });
-      if (data.ok) {
+      if (data.ok && data.provider === "gemini") {
+        // El servidor detecta el modelo del proveedor que esté elegido, no solo de MiniMax.
+        setModel("");
+        setCfg((prev) => ({ ...prev, available_models: data.available_models || prev.available_models, gemini_active_model: data.model }));
+        toast.success(t("Mejor modelo: {model}", { model: data.model }));
+      } else if (data.ok) {
         setMinimaxModel("");
         setCfg((prev) => ({
           ...prev,
@@ -369,6 +379,8 @@ export default function Settings() {
         />
       </div>
 
+      <ConfigChecklist onOpenTab={setTab} tabLabel={(id) => TABS.find((item) => item.id === id)?.label || id} version={checkVersion} />
+
       <div className="settings-layout">
         <nav className="settings-menu" aria-label={t("Secciones de configuración")}>
           {TAB_GROUPS.map((g) => (
@@ -416,6 +428,11 @@ export default function Settings() {
       {tab === "inteligencia" && <IntelligencePanel toast={toast} />}
 
       {tab === "copia_local" && <BackupPanel />}
+      {tab === "historial" && (
+        <Card>
+          <ConfigHistory />
+        </Card>
+      )}
 
       {tab === "prompts" && (
         <PromptsPanel
