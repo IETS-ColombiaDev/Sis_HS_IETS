@@ -1815,3 +1815,36 @@ las pestañas y agrega la pestaña `historial`. Traducciones en `pages.Settings.
 - `Settings.jsx` sigue teniendo los paneles de IA, llaves y prompts dentro del mismo archivo (más de mil líneas).
 - La revisión no verifica que las llaves funcionen (no llama al proveedor): solo que existan. Para eso está «Probar».
 - El detalle del historial muestra los nombres técnicos de los campos.
+
+## Asistente como chat y conexión visible con el modelo de IA (29-11-2026, versión 7.29.0)
+
+**Por qué.** El usuario reportó que el asistente «no parece un chat» y que «no tiene conexión con la IA». La ruta real
+se probó en local con la llave de MiniMax del entorno: `generate` respondió en 2,4 s y `chat_answer` en 19 s. El código
+conecta; lo que faltaba era que la pantalla dijera si hay conexión y por qué no.
+
+**Servidor** (`ai_service.py`, `routers/chat.py`; sin migración).
+
+- `ai_service.connection()`: proveedor, modelo, `enabled`, `preferred` y `reason` (`apagada`, `sin_llave`,
+  `proveedor_sin_llave`) sin llamar al proveedor. `ai_service.ping()`: pregunta mínima con tiempo y motivo del fallo.
+- `ai_service.last_error()`: motivo ya explicado del último fallo de `generate` en la petición (contextvar).
+  `error_reason` extrae el motivo de `[Error del modelo de IA (X): motivo.]`.
+- `GET /api/chat/connection` y `POST /api/chat/connection/test` (cualquier perfil; una prueba cada
+  `PING_EVERY_SECONDS` = 15 por persona).
+- Cada respuesta guarda en `ChatMessage.refs` una entrada interna `{"type": "respuesta", ai_used, model, error}`.
+  `_messages_out` la saca de `refs` y la expone como `ai_used`, `ai_error` y `model`; no viaja a la memoria.
+- El asistente responde con temperatura 0,3 (antes 0,5).
+
+**Interfaz.** `Chat.jsx`: `ConnectionStatus`, `Typing`, saludo en burbuja (`chat-welcome`), caras en cada mensaje,
+etiqueta «sin modelo de IA» por respuesta. Se quitaron `EmptyState` y la lista de tres pasos del estado vacío.
+
+**Pruebas.** `tests/test_asistente_sistema.py` (4 más) y `e2e/asistente_sistema.spec.js` (1 más).
+
+**Ojo al subir de versión.** En `frontend/package-lock.json` solo las dos primeras apariciones de la versión son del
+proyecto; hay dependencias con números iguales (7.27.0, 7.28.0). Un reemplazo global dañaría el archivo.
+
+**Pendientes pedidos por el usuario el 29-11-2026.**
+
+- Botón de IA que proponga rellenar campos y dé sugerencias en los formularios, apoyado en el modelo analítico del
+  sistema, y que el sistema aprenda de lo que se acepta.
+- Administrar desde el panel de administración los sitios externos (páginas públicas).
+- Revisión de que todo tenga CRUD y de que cada panel de Configuración funcione de punta a punta.

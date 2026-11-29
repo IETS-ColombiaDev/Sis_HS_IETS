@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.28.0 · actualizada el 29 de noviembre de 2026 (configuración: revisión automática de once puntos, historial de cambios, cambios de IA y llaves auditados sin guardar su valor, y validaciones) |
+| **Versión del sistema** | 7.29.0 · actualizada el 29 de noviembre de 2026 (asistente con aspecto de chat, estado de la conexión con el modelo de IA a la vista, prueba de conexión y motivo cuando no responde) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1018,6 +1018,14 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
 
 ---
 
+
+### Asistente: se ve como un chat y dice si está conectado al modelo de IA (versión 7.29.0)
+
+- **Se ve como un chat:** el asistente saluda en una burbuja, cada mensaje lleva su cara (el asistente y sus iniciales), mientras responde se ven tres puntos en movimiento y la caja dice «Escriba su mensaje…» con el botón de enviar.
+- **La conexión se ve siempre:** bajo el título hay una etiqueta verde «Conectado al modelo de IA · proveedor · modelo», ámbar «Sin conexión con el modelo de IA» o roja «El modelo de IA no responde», con el motivo: está apagado, no hay llave o el proveedor elegido no tiene llave.
+- **Probar conexión:** el botón le hace una pregunta mínima al modelo y dice en cuántos segundos respondió o por qué no (llave inválida, sin saldo, límite de consultas, servicio caído, tardó demasiado). Cualquier persona puede probar, una vez cada 15 segundos.
+- **Conectar:** si no hay conexión, un superadministrador ve el enlace «Conectar el modelo de IA» que abre el panel de Configuración.
+- **Cada respuesta dice quién la escribió:** el nombre del modelo cuando la redactó la IA, o «sin modelo de IA» con el motivo cuando respondió el sistema con lo que sabe. Antes, si el modelo fallaba, la respuesta de respaldo salía sin explicación.
 
 ### Configuración: revisión automática, historial de cambios y cambios auditados (versión 7.28.0)
 

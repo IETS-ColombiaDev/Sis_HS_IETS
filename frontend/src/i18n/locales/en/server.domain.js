@@ -507,6 +507,24 @@ export default {
 
 export const patterns = [
   {
+    // Motivo, ya explicado, de que el modelo de IA no respondiera (ai_service.error_reason).
+    re: /^(la llave no es válida o no tiene permiso|el plan no tiene saldo o cupo disponible|se alcanzó el límite de consultas; intente de nuevo en unos minutos|tardó demasiado en responder|el servicio del proveedor no está disponible|no se pudo establecer la conexión|no respondió|respondió en un idioma no admitido)(?: \(HTTP (\d{3})\))?$/,
+    en: (m) => {
+      const reasons = {
+        "la llave no es válida o no tiene permiso": "the key is not valid or lacks permission",
+        "el plan no tiene saldo o cupo disponible": "the plan has no balance or quota left",
+        "se alcanzó el límite de consultas; intente de nuevo en unos minutos": "the request limit was reached; try again in a few minutes",
+        "tardó demasiado en responder": "it took too long to respond",
+        "el servicio del proveedor no está disponible": "the provider's service is unavailable",
+        "no se pudo establecer la conexión": "the connection could not be established",
+        "no respondió": "it did not respond",
+        "respondió en un idioma no admitido": "it replied in an unsupported language",
+      };
+      return `${reasons[m[1]]}${m[2] ? ` (HTTP ${m[2]})` : ""}`;
+    },
+  },
+  { re: /^Espere (\d+) segundos antes de probar la conexión otra vez\.$/, en: "Wait $1 seconds before testing the connection again." },
+  {
     // Errores del modelo de IA, ya sin el texto crudo del proveedor (ai_service.friendly_error).
     re: /^\[Error del modelo de IA \((.+?)\): (.+?)(?: \(HTTP (\d{3})\))?\.\]$/,
     en: (m) => {

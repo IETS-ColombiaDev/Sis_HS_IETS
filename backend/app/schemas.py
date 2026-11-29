@@ -495,6 +495,10 @@ class ChatMessageOut(BaseModel):
     feedback: str = ""
     # La respuesta ya está guardada en la memoria del asistente.
     remembered: bool = False
+    # Si la redactó el modelo de IA; si no, por qué (motivo ya explicado) y con qué modelo se intentó.
+    ai_used: bool | None = None
+    ai_error: str = ""
+    model: str = ""
 
 
 class ChatSessionOut(BaseModel):

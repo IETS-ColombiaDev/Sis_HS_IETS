@@ -7,8 +7,6 @@ import Button from "../components/Button";
 import HintButton from "../components/HintButton";
 import Icon from "../components/Icon";
 import Markdown from "../components/Markdown";
-import { Spinner } from "../components/Spinner";
-import EmptyState from "../components/EmptyState";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Modal from "../components/Modal";
 import InfoTip from "../components/InfoTip";
@@ -344,8 +342,70 @@ function MemoryPanel({ canWrite, version, onChanged }) {
   );
 }
 
+// Por qué el asistente no está conectado a un modelo de IA, o por qué falló una prueba.
+const CONNECTION_REASON = {
+  apagada: t("El modelo de IA está apagado en Configuración."),
+  sin_llave: t("No hay llave de ningún proveedor de IA."),
+  proveedor_sin_llave: t("El proveedor elegido no tiene llave."),
+};
+
+/** Estado de la conexión con el modelo de IA: se ve siempre y se puede probar. */
+function ConnectionStatus({ conn, canConfigure, testing, result, onTest }) {
+  if (!conn) return null;
+  const failed = result && !result.ok;
+  const tone = !conn.enabled ? "off" : failed ? "bad" : "on";
+  return (
+    <div className="ch-conn" data-testid="chat-connection" data-state={tone}>
+      <span className={`ch-conn-pill is-${tone}`}>
+        <span className="ch-conn-dot" aria-hidden="true" />
+        {tone === "on"
+          ? t("Conectado al modelo de IA · {detalle}", { detalle: conn.label || t("modelo automático") })
+          : tone === "bad"
+            ? t("El modelo de IA no responde")
+            : t("Sin conexión con el modelo de IA")}
+      </span>
+      {conn.enabled ? (
+        <button type="button" className="ch-link" onClick={onTest} disabled={testing} data-testid="chat-connection-test">
+          {testing ? t("Probando...") : t("Probar conexión")}
+        </button>
+      ) : canConfigure ? (
+        <Link className="ch-link" to="/configuracion?tab=ia" data-testid="chat-connection-setup">
+          {t("Conectar el modelo de IA →")}
+        </Link>
+      ) : null}
+      {result && (
+        <span className={`ch-conn-result${result.ok ? " is-ok" : " is-bad"}`} role="status" data-testid="chat-connection-result">
+          {result.ok
+            ? t("Respondió en {s} s.", { s: result.seconds })
+            : t("No respondió: {motivo}.", { motivo: CONNECTION_REASON[result.error] ? CONNECTION_REASON[result.error].replace(/\.$/, "") : ts(result.error) })}
+        </span>
+      )}
+      {!conn.enabled && !result && <span className="ch-conn-result">{CONNECTION_REASON[conn.reason] || ""}</span>}
+    </div>
+  );
+}
+
+/** Tres puntos que se mueven mientras el asistente escribe. */
+function Typing({ label }) {
+  return (
+    <div className="ch-row" data-testid="chat-typing">
+      <div className="ch-face" aria-hidden="true">
+        <Icon name="spark" size={15} />
+      </div>
+      <div className="ch-bubble ch-typing" role="status">
+        <span className="ch-dots" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span>{label}</span>
+      </div>
+    </div>
+  );
+}
+
 export default function Chat() {
-  const { status, can } = useAuth();
+  const { status, can, user } = useAuth();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const canWrite = can(PERM.NOTE_WRITE);
@@ -360,6 +420,10 @@ export default function Chat() {
   // Qué preguntar (según los datos de hoy y la pantalla de origen) y cómo seguir tras una respuesta.
   const [suggest, setSuggest] = useState({ questions: [], topics: [] });
   const [followups, setFollowups] = useState([]);
+  // Conexión con el modelo de IA: estado, prueba en curso y su resultado.
+  const [conn, setConn] = useState(null);
+  const [pinging, setPinging] = useState(false);
+  const [ping, setPing] = useState(null);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState("conversaciones");
@@ -399,8 +463,9 @@ export default function Chat() {
   }, [loadSessions]);
 
   useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [messages, sending]);
+    // Con mensajes se baja al último; sin mensajes se muestra el saludo desde arriba.
+    if (scrollRef.current) scrollRef.current.scrollTop = messages.length ? scrollRef.current.scrollHeight : 0;
+  }, [messages, sending, suggest]);
 
   // El cuadro de texto crece con lo escrito, hasta su alto máximo.
   useEffect(() => {
@@ -439,6 +504,7 @@ export default function Chat() {
       .get("/chat/suggestions", { params: { path: params.get("desde") || "" } })
       .then(({ data }) => setSuggest({ questions: data?.questions || [], topics: data?.topics || [] }))
       .catch(() => {});
+    api.get("/chat/connection").then(({ data }) => setConn(data)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -618,6 +684,20 @@ export default function Chat() {
     }
   };
 
+  const testConnection = async () => {
+    setPinging(true);
+    setPing(null);
+    try {
+      const { data } = await api.post("/chat/connection/test", null, { timeout: AI_TIMEOUT });
+      setPing(data);
+      setConn((prev) => ({ ...prev, ...data }));
+    } catch (e) {
+      toast.error(apiError(e, t("No se pudo probar la conexión")));
+    } finally {
+      setPinging(false);
+    }
+  };
+
   const send = async (text) => {
     const message = (text ?? input).trim();
     if (!message || sending || message.length > MESSAGE_MAX) return;
@@ -783,11 +863,12 @@ export default function Chat() {
             <div className="ch-head-title">
               {active ? active.title : t("Asistente de Escaneo de Horizonte")} <InfoTip text={GLOSSARY.fb_chat} label={t("Cómo responde el asistente")} />
             </div>
-            <div className="ch-head-sub">
-              {status?.ai_enabled || status?.gemini_enabled
-                ? aiLabel(status)
-                : t("Modo sin IA: muestra lo encontrado en el sistema sin redactar (un superadministrador puede activar la IA en Configuración)")}
-            </div>
+            <ConnectionStatus conn={conn} canConfigure={can("config:manage")} testing={pinging} result={ping} onTest={testConnection} />
+            {!conn && (
+              <div className="ch-head-sub">
+                {status?.ai_enabled || status?.gemini_enabled ? aiLabel(status) : t("Sin conexión con el modelo de IA")}
+              </div>
+            )}
           </div>
           {activeId && messages.length > 0 && (
             <Button size="sm" variant="outline" onClick={exportSession} loading={busy === "export"} data-testid="chat-export">
@@ -798,22 +879,30 @@ export default function Chat() {
 
         <div ref={scrollRef} className="ch-body">
           {messages.length === 0 ? (
-            <div style={{ maxWidth: 600, margin: "0 auto", paddingTop: 12 }}>
-              <EmptyState
-                icon="💬"
-                title={t("Trabaje con lo que el sistema ya sabe")}
-                message={t("Pregunte qué es algo y cómo se calcula, pida las cifras de hoy o adjunte señales, tecnologías, fuentes o informes para resumir, comparar o redactar una nota.")}
-              />
-              {!aiOn && (
-                <p className="fb-public-note" data-testid="chat-degraded">
-                  {t("La IA no está configurada: el asistente responderá mostrando la información relevante que encuentre en el sistema, sin redactar.")}
-                </p>
-              )}
-              <ol className="ch-steps">
-                <li><strong>{t("Adjunte")}</strong> {t("lo que quiere analizar con el botón «Adjuntar».")}</li>
-                <li><strong>{t("Pregunte")}</strong> {t("o use una acción rápida: resumir, comparar, riesgos.")}</li>
-                <li><strong>{t("Aproveche")}</strong> {t("la respuesta: márquela útil, guárdela en la memoria o pásela a una nota.")}</li>
-              </ol>
+            <div className="ch-thread" data-testid="chat-welcome">
+              <div className="ch-row">
+                <div className="ch-face" aria-hidden="true">
+                  <Icon name="spark" size={15} />
+                </div>
+                <div className="ch-bubble">
+                  <div className="ch-who">{t("Asistente de Escaneo de Horizonte")}</div>
+                  <p style={{ margin: 0 }}>
+                    {user?.name
+                      ? t("Hola, {name}. Soy el asistente del sistema. Escríbame abajo, como en un chat.", { name: user.name.split(" ")[0] })
+                      : t("Hola. Soy el asistente del sistema. Escríbame abajo, como en un chat.")}
+                  </p>
+                  <p style={{ margin: "8px 0 0" }}>
+                    {t("Puedo explicarle qué es cada cosa y cómo se calcula, darle las cifras de hoy, sugerirle fuentes y trabajar con lo que adjunte (señales, tecnologías, fuentes, informes) para resumir, comparar o redactar una nota.")}
+                  </p>
+                  {!aiOn && (
+                    <p className="ch-degraded" data-testid="chat-degraded">
+                      {t("Ahora no estoy conectado a un modelo de IA: le respondo con lo que el sistema sabe, sin redactar.")}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="ch-starters">
+              <div className="ch-starters-title">{t("Puede empezar con una de estas preguntas:")}</div>
               <div style={{ display: "grid", gap: 10, marginTop: 8 }} data-testid="chat-suggestions">
                 {(suggest.questions.length ? suggest.questions.map((q) => q.text) : SUGGESTIONS).map((s) => (
                   <button key={s} type="button" className="ch-suggestion" onClick={() => send(s)}>
@@ -834,6 +923,7 @@ export default function Chat() {
                   </div>
                 </div>
               )}
+              </div>
             </div>
           ) : (
             <div className="ch-thread">
@@ -847,12 +937,11 @@ export default function Chat() {
                   onRemember={startRemember}
                   onNote={startNote}
                   onRetry={!sending && lastAssistant && m.id === lastAssistant.id ? retry : null}
+                  userName={user?.name || ""}
                 />
               ))}
               {sending && (
-                <div className="ch-waiting">
-                  <Spinner size={18} /> {context.length ? t("Leyendo los {n} elementos adjuntos...", { n: context.length }) : t("Analizando la información disponible...")}
-                </div>
+                <Typing label={context.length ? t("Leyendo los {n} elementos adjuntos...", { n: context.length }) : t("Analizando la información disponible...")} />
               )}
               {!sending && !failed && followups.length > 0 && (
                 <div className="ch-followups" data-testid="chat-followups">
@@ -913,14 +1002,14 @@ export default function Chat() {
                   send();
                 }
               }}
-              placeholder={t("Escriba su pregunta... (Enter para enviar, Shift+Enter nueva línea)")}
+              placeholder={t("Escriba su mensaje... (Enter para enviar, Shift+Enter nueva línea)")}
               aria-label={t("Pregunta para el asistente")}
               aria-invalid={tooLong || undefined}
               rows={1}
               className={`ch-input${tooLong ? " is-bad" : ""}`}
             />
-            <Button onClick={() => send()} loading={sending} disabled={!input.trim() || tooLong}>
-              {t("Enviar")}
+            <Button onClick={() => send()} loading={sending} disabled={!input.trim() || tooLong} data-testid="chat-send">
+              <Icon name="send" size={15} /> {t("Enviar")}
             </Button>
           </div>
           <div className="ch-compose-foot">
@@ -1042,16 +1131,31 @@ export default function Chat() {
   );
 }
 
-function Bubble({ message, canWrite, onCopy, onRate, onRemember, onNote, onRetry }) {
+function Bubble({ message, canWrite, onCopy, onRate, onRemember, onNote, onRetry, userName = "" }) {
   const isUser = message.role === "user";
   const saved = typeof message.id === "number";
+  const initials = userName.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "•";
   return (
     <div className={`ch-row${isUser ? " is-user" : ""}`}>
+      {!isUser && (
+        <div className="ch-face" aria-hidden="true">
+          <Icon name="spark" size={15} />
+        </div>
+      )}
       <div className={`ch-bubble${isUser ? " is-user" : ""}`}>
         {isUser ? (
           message.content
         ) : (
           <>
+            <div className="ch-who">
+              {t("Asistente")}
+              {message.ai_used === true && message.model ? <span className="ch-who-model">{message.model}</span> : null}
+              {message.ai_used === false ? (
+                <span className="ch-who-model is-off" data-testid="chat-answer-no-ai" title={message.ai_error ? ts(message.ai_error) : undefined}>
+                  {message.ai_error ? t("sin modelo de IA: {motivo}", { motivo: ts(message.ai_error) }) : t("sin modelo de IA")}
+                </span>
+              ) : null}
+            </div>
             <Markdown>{message.content}</Markdown>
             {message.refs?.length ? (
               <AnswerRefs refs={message.refs} />
@@ -1100,6 +1204,11 @@ function Bubble({ message, canWrite, onCopy, onRate, onRemember, onNote, onRetry
           </>
         )}
       </div>
+      {isUser && (
+        <div className="ch-face is-user" aria-hidden="true">
+          {initials}
+        </div>
+      )}
     </div>
   );
 }

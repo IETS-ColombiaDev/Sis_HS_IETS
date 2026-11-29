@@ -10,10 +10,12 @@ que fija el idioma y descarta texto en chino, japones o coreano.
 """
 from __future__ import annotations
 
+import contextvars
 import json
 import logging
 import re
 import threading
+import time
 
 from . import gemini_service, minimax_service
 from .config import settings
@@ -271,6 +273,56 @@ def clean_message(text: str) -> str:
     return strip_foreign_script(text) or "El proveedor respondió con un mensaje que no se pudo interpretar."
 
 
+# El ultimo error del proveedor en esta peticion, ya explicado: lo lee quien necesite decirle a la persona
+# por que la respuesta no vino del modelo de IA.
+_last_error: contextvars.ContextVar[str] = contextvars.ContextVar("ai_last_error", default="")
+
+
+def last_error() -> str:
+    """Motivo, en lenguaje claro, de que la última generación de esta petición fallara; vacío si no falló."""
+    return _last_error.get()
+
+
+def error_reason(text: str) -> str:
+    """De `[Error del modelo de IA (X): motivo.]` deja solo el motivo."""
+    match = re.match(r"^\[Error del modelo de IA \((.+?)\): (.+?)\]$", (text or "").strip())
+    return match.group(2).rstrip(".") if match else ""
+
+
+def connection() -> dict:
+    """Estado de la conexión sin llamar al proveedor: qué hay elegido y por qué no está activo, si no lo está."""
+    described = describe()
+    preferred = provider()
+    if described["provider"]:
+        reason = ""
+    elif preferred == "off":
+        reason = "apagada"
+    elif not has_key():
+        reason = "sin_llave"
+    else:
+        reason = "proveedor_sin_llave"
+    return {**described, "enabled": bool(described["provider"]), "preferred": preferred, "reason": reason}
+
+
+def ping(timeout: float = 25.0) -> dict:
+    """Le hace una pregunta mínima al proveedor activo y dice si respondió, en cuánto y, si no, por qué."""
+    state = connection()
+    if not state["enabled"]:
+        return {**state, "ok": False, "seconds": None, "error": state["reason"]}
+    started = time.monotonic()
+    try:
+        text, model = generate("Responde solo con la palabra: listo", max_tokens=200, timeout=timeout)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Prueba de conexión con el modelo de IA: %s", exc)
+        text, model = friendly_error(f"[Error: {exc}]", state["provider"]), state["model"]
+    seconds = round(time.monotonic() - started, 1)
+    failed = not text or text.startswith("[Error")
+    return {
+        **state, "model": model or state["model"], "ok": not failed, "seconds": seconds,
+        "error": (error_reason(text) or "no respondió") if failed else "",
+    }
+
+
 def _dispatch(
     who: str,
     prompt: str,
@@ -320,6 +372,7 @@ def generate(
     la respuesta era casi toda en otra escritura se devuelve como error para
     que cada pantalla use su respuesta de respaldo.
     """
+    _last_error.set("")
     who = active_provider()
     if not who:
         return ("", "")
@@ -329,7 +382,9 @@ def generate(
         return text, model
     if text.startswith("[Error"):
         log.warning("Modelo de IA (%s): %s", who, text[:300])
-        return friendly_error(text, who), model
+        explained = friendly_error(text, who)
+        _last_error.set(error_reason(explained))
+        return explained, model
     if not has_foreign_script(text):
         return text, model
     strict = f"{prompt}\n\n{output_rule(language)} Reescribe la respuesta completa cumpliendo esa regla."
@@ -340,6 +395,7 @@ def generate(
     cleaned = strip_foreign_script(best)
     if len(cleaned) < _MIN_KEPT * len(best.strip()):
         log.warning("Modelo de IA (%s): respuesta en otra escritura descartada", who)
+        _last_error.set("respondió en un idioma no admitido")
         return f"[Error del modelo de IA ({provider_name(who) or GENERIC_NAME}): respondió en un idioma no admitido.]", model
     return cleaned, model
 
@@ -404,7 +460,7 @@ estado, usa solo las del contexto. (3) Si el contexto trae fuentes sugeridas y a
 diciendo por que. (4) Si el modelo analitico esta sin calibrar o el equipo acepta pocas sugerencias, sugierelo
 cuando venga al caso. (5) Termina, si aporta, con el siguiente paso concreto dentro del sistema.
 {language_rule(language)}"""
-    text, model = generate(prompt, system=_localized(SYSTEM_ANALYST, language), temperature=0.5, language=language)
+    text, model = generate(prompt, system=_localized(SYSTEM_ANALYST, language), temperature=0.3, language=language)
     if not text or text.startswith("[Error"):
         text = fallback or _fallback_chat(question, context)
         model = model or "fallback (sin IA)"
