@@ -110,6 +110,23 @@ def test_staging_list_reports_the_total_for_paging(h):
     assert len(res.json()) == 3
 
 
+def test_staging_list_filters_by_tech_type_and_bounds_the_limit(h):
+    from app.models import TechType
+
+    first, second = h.db.query(TechType).order_by(TechType.id).limit(2).all()
+    mine = h.tech("Con tipologia", tech_type_id=second.id)
+    h.tech("Otra tipologia", tech_type_id=first.id)
+    h.tech("Sin tipologia", tech_type_id=None)
+
+    res = h.client.get("/api/technologies/staging", params={"tech_type_id": second.id})
+    assert res.status_code == 200
+    assert [t["id"] for t in res.json()] == [mine.id]
+    assert res.headers["X-Total-Count"] == "1"
+
+    assert h.client.get("/api/technologies/staging", params={"limit": 0}).status_code == 422
+    assert h.client.get("/api/technologies/staging", params={"limit": 501}).status_code == 422
+
+
 # --------------------------------------------------------------------------- #
 #  Bug: una fusion podia conservar un registro ya absorbido
 # --------------------------------------------------------------------------- #

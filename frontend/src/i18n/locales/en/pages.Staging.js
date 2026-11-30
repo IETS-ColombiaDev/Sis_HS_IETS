@@ -63,6 +63,8 @@ export default {
   "Todas las fuentes": "All sources",
   "Filtrar por canal": "Filter by channel",
   "Todos los canales": "All channels",
+  "Todas las tipologías": "All technology types",
+  "Filtrar por tipología": "Filter by technology type",
   "Búsqueda proactiva": "Proactive search",
   "Postulación reactiva": "Reactive submission",
   "Capturadas desde": "Captured from",

@@ -189,6 +189,7 @@ def list_staging(
     q: str | None = Query(None),
     source_id: int | None = Query(None),
     channel: str | None = Query(None),
+    tech_type_id: int | None = Query(None, description="Solo las de esta tipologia"),
     since: datetime | None = Query(None),
     date_from: date | None = Query(None, description="Capturadas desde este dia (hora Colombia)"),
     date_to: date | None = Query(None, description="Capturadas hasta este dia, inclusive (hora Colombia)"),
@@ -197,7 +198,7 @@ def list_staging(
     sort: Literal["puntaje", "recientes"] = Query(
         "puntaje", description="'puntaje' (cribado + corroboracion) o 'recientes' (fecha de captura)"
     ),
-    limit: int = Query(100, le=500),
+    limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
 ):
     """Senales capturadas aun no asignadas a ningun ciclo.
@@ -219,6 +220,8 @@ def list_staging(
         query = query.filter(Technology.source_id == source_id)
     if channel:
         query = query.filter(Technology.source_channel == channel)
+    if tech_type_id is not None:
+        query = query.filter(Technology.tech_type_id == tech_type_id)
     if since:
         query = query.filter(Technology.captured_at >= since)
     if date_from:
