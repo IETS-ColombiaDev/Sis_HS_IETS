@@ -1577,6 +1577,18 @@ class SubmissionReviewIn(BaseModel):
     reason: str = ""
 
 
+class SubmissionEditIn(BaseModel):
+    commercial_name: str | None = Field(None, max_length=400)
+    inn_name: str | None = Field(None, max_length=400)
+    mechanism: str | None = None
+    manufacturer: str | None = Field(None, max_length=300)
+    indication: str | None = None
+    development_phase: str | None = Field(None, max_length=120)
+    evidence_links: list[str] | None = None
+    # Por qué se corrige (opcional): queda en el recorrido de la postulación.
+    note: str = Field(default="", max_length=1000)
+
+
 class SubmissionPublicAck(BaseModel):
     id: int
     status: str

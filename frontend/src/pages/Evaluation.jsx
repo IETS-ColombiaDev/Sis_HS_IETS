@@ -268,6 +268,10 @@ export default function Evaluation() {
   const [showDossier, setShowDossier] = useState(true);
   const [confirmMove, setConfirmMove] = useState(null);
   const [revoking, setRevoking] = useState(null);
+  // Eliminar un expediente en borrador abierto por error.
+  const [deletingDoc, setDeletingDoc] = useState(false);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [tab, setTab] = useState("documento");
   const [qSearch, setQSearch] = useState("");
   const [qStatus, setQStatus] = useState("");
@@ -576,6 +580,24 @@ export default function Evaluation() {
       toast.success(t("Invitación revocada. El enlace ya no abre el portal."));
     } catch (err) {
       toast.error(apiError(err, t("No se pudo revocar la invitación")));
+    }
+  };
+
+  const deleteDossier = async () => {
+    if (!doc || !deleteReason.trim()) return;
+    setDeleteBusy(true);
+    try {
+      await api.delete(`/reports/${doc.id}`, { params: { reason: deleteReason } });
+      toast.success(t("Expediente eliminado. La tecnología volvió a «priorizada»."));
+      setDeletingDoc(false);
+      setDeleteReason("");
+      setDoc(null);
+      setVersions([]);
+      await loadQueue();
+    } catch (err) {
+      toast.error(apiError(err, t("No se pudo eliminar el expediente")));
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -1011,6 +1033,18 @@ export default function Evaluation() {
                         </HintButton>
                       );
                     })}
+                    {canInvite && doc.status === "borrador" && (
+                      <HintButton
+                        size="sm"
+                        variant="ghost"
+                        style={{ color: "#B91C1C" }}
+                        hint={t("Elimina este expediente si se abrió por error. Solo en borrador, sin revisores externos ni observaciones. La tecnología vuelve a «priorizada».")}
+                        onClick={() => { setDeleteReason(""); setDeletingDoc(true); }}
+                        data-testid="eval-delete"
+                      >
+                        {t("Eliminar expediente")}
+                      </HintButton>
+                    )}
                     <ActionMenu
                       label={t("Exportar")}
                       icon="doc"
@@ -1483,6 +1517,32 @@ export default function Evaluation() {
             : t("Este expediente tiene {n} observación(es) sin resolver. Puede aprobarlo así o volver a la pestaña Observaciones para responderlas primero.", { n: openComments.length })
         }
       />
+      <Modal
+        open={deletingDoc}
+        onClose={() => setDeletingDoc(false)}
+        title={t("Eliminar expediente")}
+        width={520}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDeletingDoc(false)} disabled={deleteBusy}>{t("Cancelar")}</Button>
+            <HintButton
+              variant="danger"
+              onClick={deleteDossier}
+              loading={deleteBusy}
+              disabled={!deleteReason.trim()}
+              disabledHint={t("Explique por qué se elimina el expediente.")}
+              data-testid="eval-delete-confirm"
+            >
+              {t("Eliminar expediente")}
+            </HintButton>
+          </>
+        }
+      >
+        <p style={{ fontSize: 13.5, color: "#475569", marginTop: 0 }}>
+          {t("Se borra el borrador con lo escrito hasta ahora y la tecnología vuelve a «priorizada», lista para abrir un expediente nuevo. No se puede deshacer; el motivo queda en la bitácora.")}
+        </p>
+        <Textarea id="eval-delete-reason" label={t("Por qué se elimina")} required rows={3} maxLength={1000} value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} />
+      </Modal>
       <ConfirmDialog
         open={Boolean(revoking)}
         onClose={() => setRevoking(null)}

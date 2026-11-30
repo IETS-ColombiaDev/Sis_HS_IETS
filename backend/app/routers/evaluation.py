@@ -580,3 +580,22 @@ def export_html(
         media_type="text/html; charset=utf-8",
         headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
+
+
+@router.delete("/{doc_id}")
+def delete_document(
+    doc_id: int,
+    reason: str = Query("", max_length=1000),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(P_CYCLE_WRITE)),
+):
+    """Elimina un expediente en borrador abierto por error. La tecnología vuelve a «priorizada»."""
+    doc = _get_doc(db, doc_id)
+    technology_id = doc.technology_id
+    try:
+        evaluation_service.delete_draft(db, doc, actor=user.email, reason=reason)
+    except EvaluationRuleError as exc:
+        raise HTTPException(status_code=422 if "Explique" in str(exc) else 409, detail=str(exc)) from exc
+    db.commit()
+    bump_state_version(db)
+    return {"deleted": True, "technology_id": technology_id}

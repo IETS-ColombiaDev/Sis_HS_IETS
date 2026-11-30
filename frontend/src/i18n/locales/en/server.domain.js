@@ -503,9 +503,33 @@ export default {
   "El número son las clasificaciones nuevas desde la última calibración. Calibrar ajusta el modelo con las decisiones reales del equipo; el motivo exacto está en Configuración › Inteligencia.": "The number is the new classifications since the last calibration. Calibrating adjusts the model to the team's real decisions; the exact reason is in Settings › Intelligence.",
   "Recalibrar el modelo analítico": "Recalibrate the analytical model",
   "Clasificaciones nuevas desde la última calibración. Hay motivos para repetirla: véalos y calibre en Configuración › Inteligencia.": "New classifications since the last calibration. There are reasons to repeat it: see them and calibrate in Settings › Intelligence.",
+
+  // Revisión de CRUD (7.32.0)
+  "Corregida por moderación": "Corrected by moderation",
+  "Solo se corrigen postulaciones en moderación. Reabra la postulación si necesita cambiarla.": "Only submissions under moderation are corrected. Reopen the submission if you need to change it.",
+  "No hay cambios que guardar.": "There are no changes to save.",
+  "Solo se eliminan postulaciones rechazadas. Una en moderación se rechaza primero; una aceptada ya originó una señal.": "Only rejected submissions are deleted. One under moderation is rejected first; an accepted one already produced a signal.",
+  "Explique por qué se elimina la postulación: queda en la bitácora.": "Explain why the submission is being deleted: it is kept in the audit log.",
+  "Solo se elimina un expediente en borrador. Uno que ya avanzó se conserva.": "Only a draft dossier is deleted. One that has moved on is kept.",
+  "Explique por qué se elimina el expediente: queda en la bitácora.": "Explain why the dossier is being deleted: it is kept in the audit log.",
+  "Este expediente ya pasó por revisión alguna vez: se conserva su historia y no se elimina.": "This dossier has already been through review at some point: its history is kept and it is not deleted.",
+  "Hay revisores externos invitados. Revoque sus invitaciones antes de eliminar el expediente.": "External reviewers have been invited. Revoke their invitations before deleting the dossier.",
+  "El expediente tiene observaciones registradas: se conserva.": "The dossier has recorded comments: it is kept.",
+  "El ciclo está cerrado: sus expedientes no se eliminan.": "The cycle is closed: its dossiers are not deleted.",
+  "Expediente en borrador eliminado": "Draft dossier deleted",
+  "Postulación corregida por moderación": "Submission corrected by moderation",
+  "Postulación rechazada eliminada": "Rejected submission deleted",
 };
 
 export const patterns = [
+  {
+    // Recorrido de la postulación: qué campos corrigió la moderación (submission_service.history).
+    re: /^Cambió: ((?:nombre comercial|DCI|mecanismo|fabricante|indicación|fase|enlaces)(?:, (?:nombre comercial|DCI|mecanismo|fabricante|indicación|fase|enlaces))*)(?: · ([\s\S]+))?$/,
+    en: (m) => {
+      const names = { "nombre comercial": "brand name", DCI: "INN", mecanismo: "mechanism", fabricante: "manufacturer", "indicación": "indication", fase: "phase", enlaces: "links" };
+      return `Changed: ${m[1].split(", ").map((n) => names[n] || n).join(", ")}${m[2] ? ` · ${m[2]}` : ""}`;
+    },
+  },
   {
     // Motivo, ya explicado, de que el modelo de IA no respondiera (ai_service.error_reason).
     re: /^(la llave no es válida o no tiene permiso|el plan no tiene saldo o cupo disponible|se alcanzó el límite de consultas; intente de nuevo en unos minutos|tardó demasiado en responder|el servicio del proveedor no está disponible|no se pudo establecer la conexión|no respondió|respondió en un idioma no admitido)(?: \(HTTP (\d{3})\))?$/,

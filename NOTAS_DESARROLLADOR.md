@@ -1919,3 +1919,43 @@ sin sesión en otro navegador).
 - El nombre «Escaneo de Horizonte · IETS Colombia» del encabezado público sigue fijo.
 - El enlace usa `PUBLIC_BASE_URL` si está definida en el servidor; si no, la dirección con la que se abrió el panel.
 - Sigue pendiente la revisión de CRUD y de Configuración de punta a punta que pidió el usuario.
+
+## Revisión de CRUD y recorrido de Configuración (29-11-2026, versión 7.32.0)
+
+**Por qué.** El usuario pidió revisar que todo tenga CRUD y que cada panel de Configuración funcione.
+
+**Cómo se revisó.** Se listaron las rutas por recurso y método y se escribieron dos recorridos que quedan como pruebas:
+
+- `tests/test_recorrido_configuracion.py` (15): cada panel se lee y se guarda con lo mismo que el servidor entregó
+  (no debe fallar ni cambiar nada), cada «restaurar» y cada acción responde, los parámetros metodológicos se guardan uno
+  por uno, los catálogos tienen CRUD completo, el logo se carga y se quita. No encontró paneles rotos.
+- `tests/test_recorrido_crud.py` (12): fuentes, señales, notas, informes de diseminación, usuarios, memoria del
+  asistente y ciclos, más lo que faltaba.
+
+**Lo que faltaba y se agregó.**
+
+- `PUT /api/submissions/{id}` (`submission_service.edit_submission`): solo en `recibida`; campos de `EDITABLE_FIELDS`;
+  evento `submission_edited` con los campos cambiados.
+- `DELETE /api/submissions/{id}?note=` (`delete_submission`): solo `rechazada`, con motivo; evento
+  `submission_deleted` con radicado y motivo.
+- `DELETE /api/reports/{id}?reason=` (`evaluation_service.delete_draft`, permiso `cycle:write`): solo `borrador` que
+  nunca tuvo otra versión, sin externos activos ni observaciones y con el ciclo abierto. Borra versiones, asignaciones
+  y observaciones, y devuelve la instancia y la tecnología a `priorizada`. Evento `report:delete`.
+- `GET /api/recommendations/{id}`: no existía la lectura de un informe por su número.
+
+**Sin CRUD completo a propósito.** Postulación aceptada y expediente avanzado (son parte del expediente
+metodológico); `methodology_params` (edición y restauración, sin alta ni baja); criterios P1–P6 (solo lectura);
+bitácora (solo lectura); base de conocimiento de búsquedas (importación aditiva); alertas (las crea el sistema; la
+suscripción se enciende o apaga); tecnologías (nacen de una señal, una postulación o la ingesta; se descartan o se
+eliminan con su señal).
+
+**Ojo.** `Submission` está en `AUDITED_MODELS`: al eliminar una postulación, el evento genérico `delete` de la
+bitácora conserva la fila completa (incluido el correo). El evento propio `submission_deleted` no lo lleva. Si se
+quiere un borrado sin rastro de datos personales, hay que tratar ese evento genérico.
+
+**Pruebas.** Las dos anteriores y `e2e/revision_crud.spec.js` (2).
+
+**Pendientes.**
+
+- El recorrido es de API y de dos pantallas; no se recorrió a mano cada botón de cada panel en navegador.
+- Editar el enunciado de los criterios P1–P6 con versiones (el modelo lo permite) no tiene pantalla.
