@@ -81,8 +81,8 @@ export default function Staging() {
   const [loadError, setLoadError] = useState("");
   const retries = useRef(0);
   const [selected, setSelected] = useState(() => new Set());
-  const [filters, setFilters] = useState({ q: "", source_id: "", channel: "", date_from: "", date_to: "", corroborated: false, sort: "puntaje" });
-  const [query, setQuery] = useState({ q: "", source_id: "", channel: "", date_from: "", date_to: "", corroborated: false, sort: "puntaje" });
+  const [filters, setFilters] = useState({ q: "", source_id: "", channel: "", tech_type_id: "", date_from: "", date_to: "", corroborated: false, sort: "puntaje" });
+  const [query, setQuery] = useState({ q: "", source_id: "", channel: "", tech_type_id: "", date_from: "", date_to: "", corroborated: false, sort: "puntaje" });
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
@@ -134,6 +134,7 @@ export default function Staging() {
       if (query.q) p.q = query.q;
       if (query.source_id) p.source_id = query.source_id;
       if (query.channel) p.channel = query.channel;
+      if (query.tech_type_id) p.tech_type_id = query.tech_type_id;
       if (query.date_from) p.date_from = query.date_from;
       if (query.date_to) p.date_to = query.date_to;
       if (query.corroborated) p.corroborated = true;
@@ -699,6 +700,19 @@ export default function Staging() {
             <option value="proactiva">{t("Búsqueda proactiva")}</option>
             <option value="reactiva">{t("Postulación reactiva")}</option>
           </Select>
+          <Select
+            aria-label={t("Filtrar por tipología")}
+            value={filters.tech_type_id}
+            onChange={(e) => setFilters({ ...filters, tech_type_id: e.target.value })}
+            style={{ marginBottom: 0 }}
+          >
+            <option value="">{t("Todas las tipologías")}</option>
+            {types.map((type) => (
+              <option key={type.id} value={type.id}>
+                {type.name}
+              </option>
+            ))}
+          </Select>
           <Input
             type="date"
             aria-label={t("Capturadas desde")}
@@ -807,15 +821,15 @@ export default function Staging() {
         <Card>
           <EmptyState
             icon="📥"
-            title={query.q || query.source_id || query.channel || query.date_from || query.date_to ? t("Sin resultados") : t("La bandeja está vacía")}
+            title={query.q || query.source_id || query.channel || query.tech_type_id || query.date_from || query.date_to ? t("Sin resultados") : t("La bandeja está vacía")}
             message={
-              query.q || query.source_id || query.channel || query.date_from || query.date_to
+              query.q || query.source_id || query.channel || query.tech_type_id || query.date_from || query.date_to
                 ? t("Ninguna señal sin asignar coincide con los filtros. Limpie la búsqueda, cambie de fuente o amplíe las fechas.")
                 : t("Ejecute la vigilancia para capturar señales nuevas desde los referentes internacionales.")
             }
             action={
-              query.q || query.source_id || query.channel || query.date_from || query.date_to ? (
-                <Button variant="secondary" onClick={() => setFilters({ q: "", source_id: "", channel: "" })}>
+              query.q || query.source_id || query.channel || query.tech_type_id || query.date_from || query.date_to ? (
+                <Button variant="secondary" onClick={() => setFilters({ q: "", source_id: "", channel: "", tech_type_id: "" })}>
                   {t("Limpiar filtros")}
                 </Button>
               ) : (
