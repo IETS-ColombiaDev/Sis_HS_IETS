@@ -18,6 +18,7 @@ import InfoTip from "../components/InfoTip";
 import Modal from "../components/Modal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { Input, Select, Textarea } from "../components/Field";
+import AiSuggest from "../components/AiSuggest";
 import { LoadingBlock } from "../components/Spinner";
 import EmptyState from "../components/EmptyState";
 import { downloadFromApi } from "../utils/download";
@@ -115,6 +116,7 @@ export default function Notes() {
   const [editing, setEditing] = useState(null);
   const [detail, setDetail] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const suggestedLink = useRef(null);
   const [formError, setFormError] = useState("");
   const [options, setOptions] = useState([]);
   const [optionsLoading, setOptionsLoading] = useState(false);
@@ -189,7 +191,12 @@ export default function Notes() {
     api
       .get(path, { params: form.entity_type === "finding" ? { limit: 300 } : {} })
       .then(({ data }) => {
-        if (alive) setOptions(data.map((x) => ({ id: x.id, label: x.title })));
+        if (!alive) return;
+        const list = data.map((x) => ({ id: x.id, label: x.title }));
+        // La señal que propuso «Sugerir con IA» puede no estar entre las cargadas: se agrega.
+        const hint = suggestedLink.current;
+        if (hint && hint.type === form.entity_type && !list.some((o) => String(o.id) === String(hint.id))) list.unshift({ id: hint.id, label: hint.label });
+        setOptions(list);
       })
       .catch((e) => toast.error(apiError(e, t("No se pudieron cargar las opciones del vínculo"))))
       .finally(() => alive && setOptionsLoading(false));
@@ -209,6 +216,17 @@ export default function Notes() {
     } finally {
       setExporting(false);
     }
+  };
+
+  // «Sugerir con IA»: el vínculo llega como «finding:12»; lo demás va directo al campo.
+  const applySuggestion = (field, value, display) => {
+    if (field !== "link") {
+      setForm((f) => ({ ...f, [field]: value }));
+      return;
+    }
+    const [type, id] = String(value).split(":");
+    suggestedLink.current = { type, id, label: String(display || "").replace(/^Señal: /, "") || `#${id}` };
+    setForm((f) => ({ ...f, entity_type: type, entity_id: id }));
   };
 
   const openCreate = () => {
@@ -564,6 +582,12 @@ export default function Notes() {
         {editing && editing.entity_type !== "general" && (
           <p style={{ fontSize: 13, color: "#64748B", marginTop: 0 }}>{tr("Vinculada a: {label} (el vínculo no se cambia).", { label: <strong>{editing.entity_label}</strong> })}</p>
         )}
+        <AiSuggest
+          entity="note"
+          entityId={editing?.id ?? null}
+          values={{ title: form.title, content: form.content, entity_type: form.entity_type, entity_id: String(form.entity_id || "") }}
+          onApply={applySuggestion}
+        />
         <Input id="note-title" label={t("Título (opcional)")} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
         <Textarea id="note-content" label={t("Contenido")} required maxLength={CONTENT_MAX} value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} rows={7} placeholder={t("Documente una observación, seguimiento o decisión del equipo...")} />
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>

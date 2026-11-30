@@ -10,6 +10,11 @@ test("auditoría: busca, agrupa una operación, abre por enlace y descarga con r
   const title = uid("Nota auditada");
   const note = await api.post("/notes", { entity_type: "general", title, content: "Contenido inicial." });
   await api.put(`/notes/${note.id}`, { content: "Contenido corregido." });
+  // SQLite reutiliza el número de una nota borrada por otra prueba: el filtro por id puede traer su historia.
+  // Lo propio de esta nota son los dos registros más recientes; el total es el que da la API.
+  const history = await api.get(`/audit?entity_type=notes&entity_id=${note.id}&limit=2`);
+  expect(history.items.map((item) => item.action)).toEqual(["note:edit", "note:create"]);
+  const total = String(history.total);
 
   // Enlace directo con filtros en la dirección.
   await loginAs(page, "superadmin", `/auditoria?entidad=notes&id=${note.id}`);
@@ -22,7 +27,7 @@ test("auditoría: busca, agrupa una operación, abre por enlace y descarga con r
   await expect(page.getByTestId("audit-integrity")).toContainText(/Protección verificada|no se pudo confirmar/);
 
   // Indicadores del filtro y nombres de las acciones.
-  await expect(page.getByTestId("audit-total")).toHaveText("2");
+  await expect(page.getByTestId("audit-total")).toHaveText(total);
   const table = page.locator(".audit-table");
   await expect(table).toContainText("Escribió una nota");
   await expect(table).toContainText("note:edit");
@@ -53,12 +58,12 @@ test("auditoría: busca, agrupa una operación, abre por enlace y descarga con r
   await page.getByLabel("Buscar en la bitácora").fill("");
   await page.getByLabel("Filtrar por entidad").selectOption("notes");
   await page.getByLabel("Identificador de la entidad").fill(String(note.id));
-  await expect(page.getByTestId("audit-total")).toHaveText("2");
+  await expect(page.getByTestId("audit-total")).toHaveText(total);
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("audit-export").click()]);
   expect(download.suggestedFilename()).toBe("bitacora_auditoria.csv");
   const exports = await api.get("/audit?action=audit:export&limit=1");
   expect(exports.items[0].new_value.filters).toEqual({ entity_type: "notes", entity_id: String(note.id) });
-  expect(exports.items[0].new_value.rows).toBe(2);
+  expect(exports.items[0].new_value.rows).toBe(history.total);
 
   await api.del(`/notes/${note.id}`, 204);
   expectClean(errors);
