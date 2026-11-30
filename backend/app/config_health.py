@@ -28,6 +28,7 @@ CONFIG_ACTIONS = (
     "config:ai", "config:source_keys", "config:scan_limits", "config:prompts", "config:prompts_reset",
     "config:source_options", "config:source_options_reset", "config:web_search", "config:horizon_rules",
     "config:usage_reset", "config:scan_traces_clear", "schedule:config", "branding_logo_update", "branding_logo_remove",
+    "config:public_site", "config:public_site_reset", "config:public_logo",
     "intelligence:config", "intelligence:config_reset", "intelligence:calibrate", "intelligence:baseline",
     "intelligence:reindex",
 )

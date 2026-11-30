@@ -126,6 +126,7 @@ export default function PublicCatalog() {
 
   return (
     <PublicShell
+      page="expedientes"
       wide
       kicker={t("Consulta pública")}
       title={t("Expedientes de tecnologías emergentes")}

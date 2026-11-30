@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import PublicShell from "../components/PublicShell";
+import { pageEnabled, usePublicSite } from "../branding/publicSite";
 import { t, ts, fmtDate } from "../i18n";
 import "./public.css";
 
@@ -37,6 +38,9 @@ export default function PublicStats() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const site = usePublicSite();
+  const searchOn = pageEnabled(site, "expedientes");
+  const ficheOn = pageEnabled(site, "ficha");
 
   useEffect(() => {
     document.title = `${t("Transparencia")} · IETS`;
@@ -60,29 +64,30 @@ export default function PublicStats() {
     key: r.label,
     label: ts(r.label),
     value: r.value,
-    to: r.id ? `/expedientes?cluster_id=${r.id}` : "",
+    to: r.id && searchOn ? `/expedientes?cluster_id=${r.id}` : "",
   }));
   const types = (data?.by_type || []).map((r) => ({
     key: r.label,
     label: ts(r.label),
     value: r.value,
-    to: r.id ? `/expedientes?tech_type_id=${r.id}` : "",
+    to: r.id && searchOn ? `/expedientes?tech_type_id=${r.id}` : "",
   }));
   const phases = (data?.by_phase || []).map((r) => ({
     key: r.code,
     label: ts(r.label),
     value: r.value,
-    to: `/expedientes?phase=${r.code}`,
+    to: searchOn ? `/expedientes?phase=${r.code}` : "",
   }));
   const years = (data?.by_year || []).map((r) => ({
     key: String(r.year),
     label: String(r.year),
     value: r.value,
-    to: `/expedientes?year=${r.year}`,
+    to: searchOn ? `/expedientes?year=${r.year}` : "",
   }));
 
   return (
     <PublicShell
+      page="transparencia"
       kicker={t("Transparencia")}
       title={t("Estadísticas agregadas del escaneo")}
       lead={t("Conteo público de tecnologías ya publicadas. Esta vista no expone presupuestos, comparadores ni expedientes confidenciales.")}
@@ -141,7 +146,7 @@ export default function PublicStats() {
             </>
           )}
 
-          {(data.recent || []).length > 0 && (
+          {ficheOn && (data.recent || []).length > 0 && (
             <>
               <h2 className="public-section">{t("Últimas fichas publicadas")}</h2>
               <ul className="public-fiche-list" data-testid="public-recent">
@@ -161,10 +166,14 @@ export default function PublicStats() {
             </>
           )}
 
-          <p className="pb-hint">{t("Cada barra lleva al buscador con ese filtro aplicado.")}</p>
-          <p className="public-submit-foot">
-            <Link to="/expedientes">{t("Consultar expedientes")}</Link>
-          </p>
+          {searchOn && (
+            <>
+              <p className="pb-hint">{t("Cada barra lleva al buscador con ese filtro aplicado.")}</p>
+              <p className="public-submit-foot">
+                <Link to="/expedientes">{t("Consultar expedientes")}</Link>
+              </p>
+            </>
+          )}
         </>
       )}
     </PublicShell>
