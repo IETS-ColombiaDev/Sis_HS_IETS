@@ -731,7 +731,7 @@ export default function Submissions() {
             </p>
             <AiSuggest
               entity="submission"
-              entityId={editing.id}
+              entityId={editing?.id ?? null}
               values={editForm}
               onApply={(field, value) => setEditForm((f) => ({ ...f, [field]: value }))}
             />
