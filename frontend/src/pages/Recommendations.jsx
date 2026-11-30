@@ -20,6 +20,7 @@ import NotesPanel from "../components/NotesPanel";
 import Icon from "../components/Icon";
 import InfoTip, { TermLabel } from "../components/InfoTip";
 import { Input, Select } from "../components/Field";
+import AiSuggest from "../components/AiSuggest";
 import { LoadingBlock } from "../components/Spinner";
 import EmptyState from "../components/EmptyState";
 import { downloadFromApi } from "../utils/download";
@@ -812,6 +813,12 @@ export default function Recommendations() {
         </div>
         {createMode === "manual" && (
           <>
+            <AiSuggest
+              entity="recommendation"
+              values={{ finding_id: String(draft.finding_id || ""), title: draft.title, impact: draft.impact, content: draft.content }}
+              onApply={(field, value) => setDraft((d) => ({ ...d, [field]: value }))}
+              formatValue={(field, value) => (field === "impact" ? IMPACT_LABELS[value] || value : value)}
+            />
             <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 170px", gap: 12 }}>
               <Input id="rec-title" label={t("Título")} required value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
               <Select id="rec-impact" label={t("Impacto")} hint={GLOSSARY.fb_impacto} value={draft.impact} onChange={(e) => setDraft({ ...draft, impact: e.target.value })}>
@@ -844,6 +851,13 @@ export default function Recommendations() {
             <p style={{ fontSize: 13, color: "#64748B", margin: "0 0 12px" }}>
               {t("Markdown soportado. Ajuste título, contenido e impacto según relevancia para Colombia.")}
             </p>
+            <AiSuggest
+              entity="recommendation"
+              entityId={edit.id}
+              values={{ finding_id: String(edit.finding_id || ""), title: edit.title, impact: edit.impact || "", content: edit.content }}
+              onApply={(field, value) => setEdit((e) => ({ ...e, [field]: value }))}
+              formatValue={(field, value) => (field === "impact" ? IMPACT_LABELS[value] || value : value)}
+            />
             {edit.status === "validado" && (
               <div className="fa-notice fa-notice--info" style={{ marginBottom: 12 }} data-testid="rec-edit-warning">
                 {t("Este informe está validado. Si cambia el título, el contenido o el impacto, vuelve a borrador y habrá que validarlo de nuevo.")}

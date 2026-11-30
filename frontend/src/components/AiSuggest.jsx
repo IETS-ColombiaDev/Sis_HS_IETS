@@ -16,8 +16,9 @@ const ORIGIN_TONE = { ia: "is-ia", modelo: "is-modelo", reglas: "is-reglas" };
  * una por una con su razón y de dónde salen: el modelo de IA, el modelo del
  * sistema (lo aprendido de lo que el equipo ya guardó) o las reglas. Nada se
  * guarda solo: `onApply(field, value)` pone el valor en el formulario y la
- * persona guarda como siempre. Cada aplicar o descartar vuelve al servidor: de
- * ahí aprende el sistema a quién creerle.
+ * persona guarda como siempre (`onApply` recibe además `display`, si lo hay). Cada aplicar o descartar vuelve al servidor: de
+ * ahí aprende el sistema a quién creerle. Si la propuesta trae `display`, se
+ * muestra ese texto en lugar del valor (p. ej. el vínculo de una nota).
  */
 export default function AiSuggest({ entity, entityId = null, values, fields, onApply, formatValue, disabled = false, compact = false }) {
   const { status } = useAuth();
@@ -51,7 +52,7 @@ export default function AiSuggest({ entity, entityId = null, values, fields, onA
   };
 
   const apply = (s) => {
-    onApply(s.field, s.value);
+    onApply(s.field, s.value, s.display);
     rate(s, "aplicada");
   };
 
@@ -108,13 +109,13 @@ export default function AiSuggest({ entity, entityId = null, values, fields, onA
                   )}
                   {!s.fills_empty && <span className="ais-origin is-change">{t("Cambiaría lo escrito")}</span>}
                 </div>
-                <p className="ais-value">{show(s.value, s.field)}</p>
+                <p className="ais-value">{s.display ? ts(s.display) : show(s.value, s.field)}</p>
                 {!s.fills_empty && s.current ? <p className="ais-current">{t("Ahora dice: {valor}", { valor: show(s.current, s.field) })}</p> : null}
                 <p className="ais-reason">{ts(s.reason)}</p>
                 {(s.alternatives || []).map((alt) => (
                   <p key={alt.origin} className="ais-alt">
                     {t("{fuente} propone otra cosa: {valor}", { fuente: ts(alt.label), valor: show(alt.value, s.field) })}{" "}
-                    <button type="button" className="ais-link" onClick={() => apply({ ...s, value: alt.value, origin: alt.origin, agreed: [] })} disabled={Boolean(done[s.field])}>
+                    <button type="button" className="ais-link" onClick={() => apply({ ...s, value: alt.value, origin: alt.origin, agreed: [], display: undefined })} disabled={Boolean(done[s.field])}>
                       {t("Usar esta")}
                     </button>
                   </p>

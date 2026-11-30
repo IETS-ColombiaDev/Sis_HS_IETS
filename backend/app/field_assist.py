@@ -472,11 +472,13 @@ def record_suggestion(db: Session, result: dict, entity_id: int | None) -> None:
 
 
 def feedback(db: Session, *, entity: str, entity_id: int | None, field: str, origin: str, action: str, agreed: bool = False) -> None:
-    if entity not in ("finding", "evaluation_doc"):
+    from .field_assist_forms import ENTITY_FIELDS
+
+    known = {"finding": FINDING_FIELDS, "evaluation_doc": DOC_FIELDS, **ENTITY_FIELDS}.get(entity)
+    if known is None:
         raise AssistError("Entidad no reconocida.")
     if origin not in ORIGINS or action not in ("aplicada", "descartada"):
         raise AssistError("Valoración no reconocida.")
-    known = FINDING_FIELDS if entity == "finding" else DOC_FIELDS
     if field not in known:
         raise AssistError("Campo no reconocido.")
     record_action(

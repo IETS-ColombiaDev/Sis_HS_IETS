@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.32.0 · actualizada el 29 de noviembre de 2026 (revisión de CRUD: corregir y eliminar postulaciones, eliminar un expediente abierto por error y recorrido completo de Configuración) |
+| **Versión del sistema** | 7.33.0 · actualizada el 30 de noviembre de 2026 («Sugerir con IA» en postulaciones, fuentes, notas e informes de diseminación) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1018,6 +1018,17 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
 
 ---
 
+
+### «Sugerir con IA» en postulaciones, fuentes, notas e informes (versión 7.33.0)
+
+El botón «Sugerir con IA» de la ficha de la señal y del expediente llega a cuatro formularios más. Funciona igual: propone, dice de dónde sale cada propuesta y por qué, y usted aplica o descarta. Nada se guarda solo.
+
+- **Postulaciones › Corregir:** propone la DCI, el fabricante, la fase y el mecanismo de acción. Si la misma tecnología ya está registrada en el sistema (por nombre comercial o DCI), toma sus datos; la fase también se lee de la indicación.
+- **Fuentes (alta completa y edición):** la URL dice mucho. Para ClinicalTrials.gov, FDA, EMA, PubMed, CTIS, OMS y Health Canada propone el adaptador propio, el nivel de acceso y el bloque. El dominio sugiere el país y el idioma (por ejemplo, .co → Colombia, español). Si ya hay fuentes del mismo dominio en el catálogo, propone lo que ellas tienen. La IA redacta la descripción. En una fuente nueva, los valores con los que abre el formulario cuentan como vacíos.
+- **Notas:** propone un título a partir de la primera frase y, en una nota nueva sin vínculo, la señal de la que habla la nota. Aplicarla deja la nota vinculada a esa señal.
+- **Informes de diseminación (alta manual y edición):** propone el título, el impacto (el que el equipo dio a los informes de señales parecidas) y, solo si el contenido está vacío, un borrador con «Síntesis», «Relevancia para Colombia» y «Recomendación».
+- **La razón de cada propuesta:** la IA explica cada una. Si no da razón, se dice que la propuesta no trae una.
+- **Quién puede pedir sugerencias:** quien puede guardar ese formulario (moderar postulaciones, editar fuentes, escribir notas o redactar informes).
 
 ### Revisión de CRUD: corregir y eliminar postulaciones, y eliminar un expediente abierto por error (versión 7.32.0)
 

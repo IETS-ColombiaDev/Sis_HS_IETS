@@ -1959,3 +1959,32 @@ quiere un borrado sin rastro de datos personales, hay que tratar ese evento gen�
 
 - El recorrido es de API y de dos pantallas; no se recorrió a mano cada botón de cada panel en navegador.
 - Editar el enunciado de los criterios P1–P6 con versiones (el modelo lo permite) no tiene pantalla.
+
+## «Sugerir con IA» en más formularios (30-11-2026, versión 7.33.0)
+
+**Por qué.** Pendiente 1 de `PENDIENTES.md`: llevar el botón a postulaciones, fuentes, notas y recomendaciones.
+
+**Cómo.** `app/field_assist_forms.py` reutiliza de `field_assist` la elección (`_choose`), el aprendizaje (`trust`,
+`feedback`, `stats`) y el índice de señales parecidas (`_neighbors`). Cada formulario aporta sus tres bloques:
+
+| Entidad (`entity`) | Permiso | Reglas | Modelo del sistema | IA |
+|---|---|---|---|---|
+| `submission` (exige `entity_id`) | `staging:assign` | fase leída en indicación/mecanismo | `Technology` con el mismo nombre comercial o DCI | DCI, fabricante, fase, mecanismo |
+| `source` | `source:write` | host conocido → adaptador, nivel y bloque; dominio → país e idioma; RSS → nivel B; palabras → bloque | voto de las fuentes del mismo host | bloque, nivel, frecuencia, país, idioma, descripción (validados contra el catálogo) |
+| `note` | `note:write` | título = primera frase | señal parecida (≥ 0,30) como vínculo `finding:<id>`, solo en notas nuevas y generales | título |
+| `recommendation` | `report:write` | «Recomendación sobre …» | impacto de los informes de señales parecidas | título, impacto y contenido (solo si está vacío) |
+
+- En una fuente nueva, `SOURCE_DEFAULTS` (los valores con los que abre el formulario) cuentan como vacíos.
+- La IA debe devolver `reasons` por campo; si falta, la razón dice que no la dio (`GENERIC_REASON`).
+- Una propuesta puede traer `display` (texto a mostrar en lugar del valor). `AiSuggest` lo muestra y se lo pasa a
+  `onApply(field, value, display)`. Notas lo usa para agregar la señal sugerida a la lista del vínculo si no estaba
+  entre las 300 cargadas.
+- `field_assist.feedback` acepta los campos de `field_assist_forms.ENTITY_FIELDS`. Las estadísticas por campo quedan
+  como `source.connector`, `note.title`, etc.
+
+**Pruebas.** `tests/test_sugerir_formularios.py` (11) y `e2e/sugerir_formularios.spec.js` (3).
+
+**Pendientes.**
+
+- No se probó con la IA encendida en navegador (las pruebas usan respuestas simuladas o la IA apagada).
+- La postulación pública (`PublicSubmit`) no tiene el botón: quien postula no tiene sesión.
