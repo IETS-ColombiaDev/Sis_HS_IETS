@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import axios from "axios";
 import PublicShell from "../components/PublicShell";
 import Button from "../components/Button";
+import { pageEnabled, usePublicSite } from "../branding/publicSite";
 import { t, ts, fmtDate } from "../i18n";
 import "./public.css";
 
@@ -11,6 +12,7 @@ export default function PublicFiche() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const searchOn = pageEnabled(usePublicSite(), "expedientes");
 
   useEffect(() => {
     setData(null);
@@ -55,6 +57,7 @@ export default function PublicFiche() {
 
   return (
     <PublicShell
+      page="ficha"
       kicker={t("Ficha pública")}
       title={data?.title || (error ? t("Expediente no disponible") : t("Cargando…"))}
       lead={
@@ -66,9 +69,11 @@ export default function PublicFiche() {
       {error && (
         <>
           <p className="public-submit-error" role="alert">{error}</p>
-          <p className="public-submit-foot">
-            <Link to="/expedientes">{t("Volver al buscador")}</Link>
-          </p>
+          {searchOn && (
+            <p className="public-submit-foot">
+              <Link to="/expedientes">{t("Volver al buscador")}</Link>
+            </p>
+          )}
         </>
       )}
 
@@ -188,7 +193,7 @@ export default function PublicFiche() {
             <Button variant="outline" onClick={copyLink} data-testid="public-copy-link">
               {copied ? t("Enlace copiado") : t("Copiar enlace")}
             </Button>
-            <Link to="/expedientes">{t("Volver al buscador")}</Link>
+            {searchOn && <Link to="/expedientes">{t("Volver al buscador")}</Link>}
           </div>
         </article>
       )}

@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.30.0 · actualizada el 29 de noviembre de 2026 (botón «Sugerir con IA» en la ficha de la señal y en el expediente: propone, explica de dónde sale cada valor y aprende de lo que se aplica) |
+| **Versión del sistema** | 7.31.0 · actualizada el 29 de noviembre de 2026 (páginas públicas administrables: encender y apagar, textos, campos de la ficha y del formulario, logo propio y enlaces) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1018,6 +1018,19 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
 
 ---
 
+
+### Páginas públicas administrables: encender, apagar, textos, campos, logo y enlaces (versión 7.31.0)
+
+En **Configuración › Páginas públicas** (grupo «Apariencia») el superadministrador controla lo que ve cualquier persona sin cuenta:
+
+- **Encender y apagar** el buscador de expedientes, la ficha pública, Transparencia y el formulario de postulación. Una página apagada muestra «Esta página no está disponible», desaparece del menú público y sus datos dejan de entregarse. El cambio se aplica al instante.
+- **Cambiar textos** de cada página: título, texto de entrada y un aviso destacado (para anunciar un cierre, una fecha o un cambio). También el pie de página común. Un texto vacío usa el de fábrica, que sí se traduce; un texto propio se muestra igual en todos los idiomas.
+- **Campos de la ficha pública:** se eligen cuáles se muestran. Los presupuestales, los comparadores y las notas reservadas nunca se pueden publicar, ni tampoco los que cada expediente marque como confidenciales.
+- **Campos del formulario de postulación:** fabricante, fase, mecanismo, nombre y organización pueden ser opcionales, obligatorios u ocultos. La tecnología, la indicación, los enlaces, el correo y la declaración de conflicto de interés se piden siempre.
+- **Logo propio** para las páginas públicas. Si no se carga, usan el institucional.
+- **Enlaces:** cada página trae su dirección con «Copiar» y «Abrir».
+
+Dos reglas: la ficha no se puede apagar sin apagar también el buscador (sus resultados llevan a la ficha), y el portal del revisor externo no se apaga, porque dejaría revisiones a medias; solo se le cambian los textos. «Restaurar todo» vuelve a como venía. Cada cambio queda en el Historial de cambios.
 
 ### «Sugerir con IA»: el sistema propone cómo rellenar los campos y aprende de lo que se aplica (versión 7.30.0)
 

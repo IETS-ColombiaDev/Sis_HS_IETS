@@ -9,7 +9,7 @@ import re
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -734,3 +734,71 @@ def update_horizon_rules(
         )
         db.commit()
     return _horizon_out(after)
+
+
+# --------------------------------------------------------------------------- #
+#  Páginas públicas: encendido, textos, campos, logo y enlaces
+# --------------------------------------------------------------------------- #
+def _base_url(request: Request) -> str:
+    return (settings.public_base_url or str(request.base_url)).rstrip("/")
+
+
+@router.get("/public-site")
+def get_public_site(request: Request, db: Session = Depends(get_db), user: User = Depends(require_permission(P_CONFIG_MANAGE))):
+    from .. import public_site
+
+    return public_site.admin_view(db, _base_url(request))
+
+
+@router.put("/public-site")
+def update_public_site(
+    payload: dict,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(P_CONFIG_MANAGE)),
+):
+    """Guarda los cambios de las páginas públicas. Solo llega lo que cambia; lo demás se conserva."""
+    from .. import public_site
+
+    try:
+        _cfg, changed = public_site.save(db, payload)
+    except public_site.PublicSiteError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    _audit(db, "config:public_site", "paginas_publicas", changed, user)
+    return public_site.admin_view(db, _base_url(request))
+
+
+@router.post("/public-site/reset")
+def reset_public_site(request: Request, db: Session = Depends(get_db), user: User = Depends(require_permission(P_CONFIG_MANAGE))):
+    from .. import public_site
+
+    public_site.reset(db)
+    _audit(db, "config:public_site_reset", "paginas_publicas", {"restaurado": True}, user)
+    return public_site.admin_view(db, _base_url(request))
+
+
+@router.put("/public-site/logo")
+async def upload_public_logo(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(P_CONFIG_MANAGE)),
+):
+    """Logo propio de las páginas públicas. Sin él se usa el institucional."""
+    from .. import public_site
+
+    content = await file.read(branding.MAX_LOGO_BYTES + 1)
+    try:
+        out = public_site.save_logo(db, content)
+    except branding.LogoError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    _audit(db, "config:public_logo", "paginas_publicas", {"logo": "cargado", "bytes": len(content)}, user)
+    return out
+
+
+@router.delete("/public-site/logo")
+def delete_public_logo(db: Session = Depends(get_db), user: User = Depends(require_permission(P_CONFIG_MANAGE))):
+    from .. import public_site
+
+    out = public_site.remove_logo(db)
+    _audit(db, "config:public_logo", "paginas_publicas", {"logo": "quitado"}, user)
+    return out

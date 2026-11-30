@@ -19,6 +19,7 @@ import BackupPanel from "../components/BackupPanel";
 import HorizonRulesPanel from "../components/HorizonRulesPanel";
 import BrandingPanel from "../components/BrandingPanel";
 import { ConfigChecklist, ConfigHistory } from "../components/ConfigChecklist";
+import PublicSitePanel from "../components/PublicSitePanel";
 import { t, ts, intlLocale, fmtDateTime } from "../i18n";
 
 // Las pestañas, agrupadas por tema y en el orden en que se suelen configurar.
@@ -57,6 +58,7 @@ const TAB_GROUPS = [
     title: t("Apariencia"),
     tabs: [
       { id: "identidad", label: t("Identidad institucional"), icon: "eye", about: t("Logo que se muestra en el menú, el ingreso y las pantallas públicas.") },
+      { id: "paginas_publicas", label: t("Páginas públicas"), icon: "globe", about: t("Encender o apagar cada página pública, cambiar sus textos, campos y logo, y copiar sus enlaces.") },
     ],
   },
 ];
@@ -420,6 +422,7 @@ export default function Settings() {
 
       {tab === "metodologia" && <MethodologyPanel />}
       {tab === "identidad" && <BrandingPanel toast={toast} />}
+      {tab === "paginas_publicas" && <PublicSitePanel toast={toast} />}
 
       {tab === "programacion" && <SchedulePanel />}
 
