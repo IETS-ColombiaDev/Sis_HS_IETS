@@ -12,6 +12,7 @@ import HintButton from "../components/HintButton";
 import Icon from "../components/Icon";
 import InfoTip from "../components/InfoTip";
 import Modal from "../components/Modal";
+import AiSuggest from "../components/AiSuggest";
 import { Input, Select, Textarea } from "../components/Field";
 import EmptyState from "../components/EmptyState";
 import SubmissionCrossCheck from "../components/SubmissionCrossCheck";
@@ -728,6 +729,12 @@ export default function Submissions() {
             <p style={{ fontSize: 13.5, color: "#475569", marginTop: 0 }}>
               {t("Solo se corrigen los datos de la tecnología. El nombre, el correo y la declaración de conflicto de interés de quien postuló no se cambian.")}
             </p>
+            <AiSuggest
+              entity="submission"
+              entityId={editing.id}
+              values={editForm}
+              onApply={(field, value) => setEditForm((f) => ({ ...f, [field]: value }))}
+            />
             <div className="form-two-col">
               <Input id="submission-edit-commercial" label={t("Nombre comercial")} maxLength={400} value={editForm.commercial_name} onChange={(e) => setEditForm({ ...editForm, commercial_name: e.target.value })} />
               <Input id="submission-edit-inn" label={t("DCI")} maxLength={400} value={editForm.inn_name} onChange={(e) => setEditForm({ ...editForm, inn_name: e.target.value })} />

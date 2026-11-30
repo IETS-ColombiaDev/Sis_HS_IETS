@@ -21,6 +21,7 @@ import DataTable from "../components/DataTable";
 import NotesPanel from "../components/NotesPanel";
 import { downloadFromApi } from "../utils/download";
 import { Input, Textarea, Select } from "../components/Field";
+import AiSuggest from "../components/AiSuggest";
 import { LoadingBlock } from "../components/Spinner";
 import EmptyState from "../components/EmptyState";
 import LinkPreview from "../components/LinkPreview";
@@ -1332,6 +1333,19 @@ export default function Sources() {
             {t("Fuente del catálogo D-06 ({codigo}). Recargar el catálogo restituye sus datos oficiales; la nivel de fuente, la ruta de acceso y el flujo que edite aquí se conservan.", { codigo: editing.catalog_code })}
           </p>
         )}
+        <AiSuggest
+          entity="source"
+          entityId={editing?.id ?? null}
+          values={{ title: form.title, url: form.url, category: form.category, access_level: form.access_level, connector: form.connector, sync_frequency: form.sync_frequency, country: form.country, language: form.language, description: form.description }}
+          onApply={(field, value) => setForm((f) => ({ ...f, [field]: value }))}
+          formatValue={(field, value) =>
+            field === "category" ? blockLabel(value)
+              : field === "access_level" ? LEVELS.find((l) => l.value === value)?.label || value
+              : field === "sync_frequency" ? frequencyLabel(value)
+              : field === "connector" ? (connectorByCode[value] ? `${ts(connectorByCode[value].label)} (${value})` : value)
+              : value
+          }
+        />
         <Input id="source-title" label={t("Nombre")} required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
         <Input id="source-url" label="URL" hint={GLOSSARY.fb_url} required={currentConnector?.requires_url ?? true} value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
         <div className="fb-grid-2">

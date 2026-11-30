@@ -5,16 +5,24 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import field_assist
+from .. import field_assist, field_assist_forms
 from ..database import get_db
 from ..deps import get_current_user
-from ..models import EvaluationDoc, Finding, User
-from ..rbac import P_REPORT_WRITE, P_TECHNOLOGY_WRITE, has_permission
+from ..models import EvaluationDoc, Finding, Note, Recommendation, Source, Submission, User
+from ..rbac import P_NOTE_WRITE, P_REPORT_WRITE, P_SOURCE_WRITE, P_STAGING_ASSIGN, P_TECHNOLOGY_WRITE, has_permission
 
 router = APIRouter(prefix="/api/assist", tags=["assist"])
 
 # Quién puede pedir sugerencias de cada formulario: quien puede guardarlo.
-ENTITY_PERMISSION = {"finding": P_TECHNOLOGY_WRITE, "evaluation_doc": P_REPORT_WRITE}
+ENTITY_PERMISSION = {
+    "finding": P_TECHNOLOGY_WRITE, "evaluation_doc": P_REPORT_WRITE, "submission": P_STAGING_ASSIGN, "source": P_SOURCE_WRITE,
+    "note": P_NOTE_WRITE, "recommendation": P_REPORT_WRITE,
+}
+# Formulario -> (modelo, mensaje si el registro no existe).
+ENTITY_MODEL = {
+    "submission": (Submission, "Postulación no encontrada"), "source": (Source, "Fuente no encontrada"),
+    "note": (Note, "Nota no encontrada"), "recommendation": (Recommendation, "Informe no encontrado"),
+}
 
 
 class SuggestIn(BaseModel):
@@ -53,6 +61,13 @@ def suggest(payload: SuggestIn, db: Session = Depends(get_db), user: User = Depe
             if payload.entity_id is not None and db.get(Finding, payload.entity_id) is None:
                 raise HTTPException(status_code=404, detail="Hallazgo no encontrado")
             result = field_assist.suggest_finding(db, payload.values, finding_id=payload.entity_id, use_ai=payload.use_ai)
+        elif payload.entity in ENTITY_MODEL:
+            model, missing = ENTITY_MODEL[payload.entity]
+            if payload.entity_id is not None and db.get(model, payload.entity_id) is None:
+                raise HTTPException(status_code=404, detail=missing)
+            if payload.entity == "submission" and payload.entity_id is None:
+                raise HTTPException(status_code=422, detail="Indique la postulación que se corrige.")
+            result = _suggest_form(db, payload)
         else:
             doc = db.get(EvaluationDoc, payload.entity_id or 0)
             if doc is None:
@@ -65,6 +80,17 @@ def suggest(payload: SuggestIn, db: Session = Depends(get_db), user: User = Depe
     field_assist.record_suggestion(db, result, payload.entity_id)
     db.commit()
     return result
+
+
+def _suggest_form(db: Session, payload: SuggestIn) -> dict:
+    values, eid, use_ai = payload.values, payload.entity_id, payload.use_ai
+    if payload.entity == "submission":
+        return field_assist_forms.suggest_submission(db, values, use_ai=use_ai)
+    if payload.entity == "source":
+        return field_assist_forms.suggest_source(db, values, source_id=eid, use_ai=use_ai)
+    if payload.entity == "note":
+        return field_assist_forms.suggest_note(db, values, editing=eid is not None, use_ai=use_ai)
+    return field_assist_forms.suggest_recommendation(db, values, recommendation_id=eid, use_ai=use_ai)
 
 
 @router.post("/feedback", status_code=204)
