@@ -5,6 +5,7 @@ import csv
 import io
 import time
 from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -225,23 +226,39 @@ def _out(db: Session, row: Submission, pool: list[Submission] | None = None) -> 
     return out
 
 
+STALE_DAYS = 7
+
+
+def _like_escape(text: str) -> str:
+    """Escapa los comodines de LIKE para que `%` y `_` se busquen como texto."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def _filtered(db: Session, status_filter: str | None, q: str, conflict: bool | None, stale: bool, order: str, limit: int) -> list[Submission]:
     query = db.query(Submission)
     if status_filter:
         query = query.filter(Submission.status == status_filter)
     if conflict is not None:
         query = query.filter(Submission.has_conflict.is_(conflict))
+    if stale:
+        # Mismo criterio que `waiting_days(r) >= 7` para las pendientes, pero en SQL y
+        # antes del limite: si no, las antiguas quedaban fuera de las primeras N filas.
+        cutoff = datetime.now(timezone.utc) - timedelta(days=STALE_DAYS)
+        query = query.filter(Submission.status == "recibida", Submission.created_at <= cutoff)
     text = (q or "").strip()
     if text:
-        like = f"%{text}%"
+        like = f"%{_like_escape(text)}%"
         clauses = [
-            Submission.commercial_name.ilike(like),
-            Submission.inn_name.ilike(like),
-            Submission.indication.ilike(like),
-            Submission.manufacturer.ilike(like),
-            Submission.submitter_name.ilike(like),
-            Submission.submitter_email.ilike(like),
-            Submission.submitter_org.ilike(like),
+            column.ilike(like, escape="\\")
+            for column in (
+                Submission.commercial_name,
+                Submission.inn_name,
+                Submission.indication,
+                Submission.manufacturer,
+                Submission.submitter_name,
+                Submission.submitter_email,
+                Submission.submitter_org,
+            )
         ]
         match = submission_service.TRACKING_RE.match(text)
         if match:
@@ -250,10 +267,31 @@ def _filtered(db: Session, status_filter: str | None, q: str, conflict: bool | N
             clauses.append(Submission.id == int(text))
         query = query.filter(or_(*clauses))
     query = query.order_by(Submission.created_at.asc() if order == "antiguas" else Submission.created_at.desc())
-    rows = query.limit(limit).all()
-    if stale:
-        rows = [r for r in rows if r.status == "recibida" and submission_service.waiting_days(r) >= 7]
-    return rows
+    return query.limit(limit).all()
+
+
+def _duplicate_pool(db: Session, rows: list[Submission]) -> list[Submission]:
+    """Postulaciones que podrian ser duplicadas de `rows`, sin cargar toda la tabla.
+
+    `duplicates_of` compara nombre comercial y DCI normalizados (minusculas, solo
+    letras y digitos). Dos valores con el mismo nombre normalizado comparten su
+    palabra mas larga, asi que buscarla con ILIKE trae un superconjunto de los
+    duplicados; la comparacion exacta la sigue haciendo `duplicates_of`.
+    """
+    tokens: set[str] = set()
+    for row in rows:
+        for name in (row.commercial_name, row.inn_name):
+            words = submission_service._norm(name).split()
+            if words:
+                tokens.add(max(words, key=len))
+    if not tokens:
+        return []
+    clauses = []
+    for token in sorted(tokens):
+        like = f"%{_like_escape(token)}%"
+        clauses.append(Submission.commercial_name.ilike(like, escape="\\"))
+        clauses.append(Submission.inn_name.ilike(like, escape="\\"))
+    return db.query(Submission).filter(or_(*clauses)).all()
 
 
 @router.get("/api/submissions", response_model=list[SubmissionOut])
@@ -265,10 +303,10 @@ def list_submissions(
     conflict: bool | None = Query(None, description="Solo con (true) o sin (false) conflicto de interés declarado"),
     stale: bool = Query(False, description="Solo las que llevan 7 días o más sin decisión"),
     order: str = Query("recientes", pattern="^(recientes|antiguas)$"),
-    limit: int = Query(80, le=300),
+    limit: int = Query(80, ge=1, le=300),
 ):
     rows = _filtered(db, status_filter, q, conflict, stale, order, limit)
-    pool = db.query(Submission).all() if rows else []
+    pool = _duplicate_pool(db, rows) if rows else []
     return [_out(db, r, pool) for r in rows]
 
 
