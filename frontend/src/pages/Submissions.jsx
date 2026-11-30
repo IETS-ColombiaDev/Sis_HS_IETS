@@ -12,7 +12,7 @@ import HintButton from "../components/HintButton";
 import Icon from "../components/Icon";
 import InfoTip from "../components/InfoTip";
 import Modal from "../components/Modal";
-import { Select, Textarea } from "../components/Field";
+import { Input, Select, Textarea } from "../components/Field";
 import EmptyState from "../components/EmptyState";
 import SubmissionCrossCheck from "../components/SubmissionCrossCheck";
 import { ModuleStatsRow } from "../components/PhaseGuide";
@@ -187,6 +187,11 @@ export default function Submissions() {
   const [saving, setSaving] = useState(null);
   const [reopening, setReopening] = useState(null);
   const [reopenNote, setReopenNote] = useState("");
+  // Corregir los datos de la tecnología (en moderación) y eliminar una rechazada.
+  const [editing, setEditing] = useState(null);
+  const [editForm, setEditForm] = useState(null);
+  const [removing, setRemoving] = useState(null);
+  const [removeNote, setRemoveNote] = useState("");
   const [exporting, setExporting] = useState(false);
   const [portal, setPortal] = useState(null);
 
@@ -285,6 +290,51 @@ export default function Submissions() {
       await load();
     } catch (e) {
       toast.error(apiError(e, t("No se pudo resolver la postulación")));
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const startEdit = (row) => {
+    setEditing(row);
+    setEditForm({
+      commercial_name: row.commercial_name || "", inn_name: row.inn_name || "", indication: row.indication || "",
+      manufacturer: row.manufacturer || "", development_phase: row.development_phase || "", mechanism: row.mechanism || "",
+      evidence_links: (row.evidence_links || []).join("\n"), note: "",
+    });
+  };
+
+  const saveEdit = async () => {
+    if (!editing || !editForm) return;
+    setSaving("edit");
+    try {
+      await api.put(`/submissions/${editing.id}`, {
+        ...editForm,
+        evidence_links: editForm.evidence_links.split(/\s+/).map((link) => link.trim()).filter(Boolean),
+      });
+      toast.success(t("Postulación corregida. El cambio quedó en su recorrido."));
+      setEditing(null);
+      setCurrent(null);
+      await load();
+    } catch (e) {
+      toast.error(apiError(e, t("No se pudo corregir la postulación")));
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const remove = async () => {
+    if (!removing || !removeNote.trim()) return;
+    setSaving("remove");
+    try {
+      await api.delete(`/submissions/${removing.id}`, { params: { note: removeNote } });
+      toast.success(t("Postulación eliminada. El radicado y el motivo quedaron en la bitácora."));
+      setRemoving(null);
+      setRemoveNote("");
+      setCurrent(null);
+      await load();
+    } catch (e) {
+      toast.error(apiError(e, t("No se pudo eliminar la postulación")));
     } finally {
       setSaving(null);
     }
@@ -520,6 +570,19 @@ export default function Submissions() {
                     {t("Revisar y decidir")}
                   </HintButton>
                 )}
+                {row.status === "recibida" && (
+                  <HintButton
+                    size="sm"
+                    variant="ghost"
+                    disabled={!canReview}
+                    disabledHint={noReview}
+                    hint={t("Corrige los datos de la tecnología (un nombre mal escrito, un enlace roto). No cambia quién postuló ni su declaración.")}
+                    onClick={() => startEdit(row)}
+                    data-testid={`submission-edit-${row.id}`}
+                  >
+                    {t("Corregir")}
+                  </HintButton>
+                )}
                 {row.status !== "recibida" && (
                   <Button size="sm" variant="secondary" onClick={() => open(row)}>
                     {t("Ver detalle y recorrido")}
@@ -535,6 +598,20 @@ export default function Submissions() {
                     onClick={() => { setReopening(row); setReopenNote(""); }}
                   >
                     {t("Reabrir")}
+                  </HintButton>
+                )}
+                {row.status === "rechazada" && (
+                  <HintButton
+                    size="sm"
+                    variant="ghost"
+                    style={{ color: "#B91C1C" }}
+                    disabled={!canReview}
+                    disabledHint={noReview}
+                    hint={t("Elimina la postulación rechazada (ruido o datos que no deben conservarse). Exige el motivo.")}
+                    onClick={() => { setRemoving(row); setRemoveNote(""); }}
+                    data-testid={`submission-delete-${row.id}`}
+                  >
+                    {t("Eliminar")}
                   </HintButton>
                 )}
                 {row.status === "aceptada" && row.technology_id && (
@@ -632,6 +709,66 @@ export default function Submissions() {
             </aside>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        title={editing ? t("Corregir {name}", { name: submissionName(editing) }) : ""}
+        width={640}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEditing(null)} disabled={saving === "edit"}>{t("Cancelar")}</Button>
+            <Button onClick={saveEdit} loading={saving === "edit"} data-testid="submission-edit-save">{t("Guardar corrección")}</Button>
+          </>
+        }
+      >
+        {editForm && (
+          <>
+            <p style={{ fontSize: 13.5, color: "#475569", marginTop: 0 }}>
+              {t("Solo se corrigen los datos de la tecnología. El nombre, el correo y la declaración de conflicto de interés de quien postuló no se cambian.")}
+            </p>
+            <div className="form-two-col">
+              <Input id="submission-edit-commercial" label={t("Nombre comercial")} maxLength={400} value={editForm.commercial_name} onChange={(e) => setEditForm({ ...editForm, commercial_name: e.target.value })} />
+              <Input id="submission-edit-inn" label={t("DCI")} maxLength={400} value={editForm.inn_name} onChange={(e) => setEditForm({ ...editForm, inn_name: e.target.value })} />
+            </div>
+            <Textarea id="submission-edit-indication" label={t("Indicación propuesta")} required rows={2} value={editForm.indication} onChange={(e) => setEditForm({ ...editForm, indication: e.target.value })} />
+            <div className="form-two-col">
+              <Input id="submission-edit-manufacturer" label={t("Fabricante o desarrollador")} maxLength={300} value={editForm.manufacturer} onChange={(e) => setEditForm({ ...editForm, manufacturer: e.target.value })} />
+              <Input id="submission-edit-phase" label={t("Fase de desarrollo")} maxLength={120} value={editForm.development_phase} onChange={(e) => setEditForm({ ...editForm, development_phase: e.target.value })} />
+            </div>
+            <Textarea id="submission-edit-mechanism" label={t("Mecanismo de acción")} rows={2} value={editForm.mechanism} onChange={(e) => setEditForm({ ...editForm, mechanism: e.target.value })} />
+            <Textarea id="submission-edit-links" label={t("Enlaces a la fuente (uno por línea)")} required rows={3} value={editForm.evidence_links} onChange={(e) => setEditForm({ ...editForm, evidence_links: e.target.value })} />
+            <Input id="submission-edit-note" label={t("Por qué se corrige (opcional)")} maxLength={1000} value={editForm.note} onChange={(e) => setEditForm({ ...editForm, note: e.target.value })} />
+          </>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(removing)}
+        onClose={() => setRemoving(null)}
+        title={removing ? t("Eliminar {name}", { name: submissionName(removing) }) : ""}
+        width={520}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRemoving(null)} disabled={saving === "remove"}>{t("Cancelar")}</Button>
+            <HintButton
+              variant="danger"
+              onClick={remove}
+              loading={saving === "remove"}
+              disabled={!removeNote.trim()}
+              disabledHint={t("Explique por qué se elimina la postulación.")}
+              data-testid="submission-delete-confirm"
+            >
+              {t("Eliminar postulación")}
+            </HintButton>
+          </>
+        }
+      >
+        <p style={{ fontSize: 13.5, color: "#475569", marginTop: 0 }}>
+          {t("La postulación se borra y no se puede recuperar. En la bitácora quedan el radicado y el motivo. Úsela para ruido o cuando no deban conservarse los datos de quien postuló.")}
+        </p>
+        <Textarea id="submission-delete-note" label={t("Por qué se elimina")} required value={removeNote} onChange={(e) => setRemoveNote(e.target.value)} rows={3} maxLength={1000} />
       </Modal>
 
       <Modal

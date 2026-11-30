@@ -108,7 +108,8 @@ test.describe("moderacion en /postulaciones", () => {
     await loginAs(page, "tomador_decisiones", "/postulaciones");
     await settle(page);
     const card = page.locator(".merge-list > div", { hasText: name });
-    await expect(card.locator('[data-disabled-hint*="staging:assign"]')).toHaveCount(1);
+    // «Revisar y decidir» y «Corregir» quedan bloqueados por el mismo permiso.
+    await expect(card.locator('[data-disabled-hint*="staging:assign"]')).toHaveCount(2);
     const api = await apiAs(page.request, "tomador_decisiones");
     const list = await api.get("/submissions?status=recibida");
     const row = list.find((s) => s.commercial_name === name);

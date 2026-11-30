@@ -160,6 +160,7 @@ HISTORY_LABELS = {
     "submission_rejected": "Rechazada",
     "submission_reopened": "Reabierta para una nueva revisión",
     "submission_cross_check": "Cruce con la vigilancia y la web",
+    "submission_edited": "Corregida por moderación",
 }
 
 
@@ -183,6 +184,8 @@ def history(db: Session, row: Submission) -> list[dict]:
             detail = " · ".join(p for p in (reason, (data.get("note") or "").strip()) if p)
         elif ev.action in ("submission_accepted", "submission_reopened"):
             detail = (data.get("note") or "").strip()
+        elif ev.action == "submission_edited":
+            detail = " · ".join(p for p in ("Cambió: " + ", ".join(data.get("fields") or []), (data.get("note") or "").strip()) if p)
         out.append(
             {
                 "action": ev.action,
@@ -441,3 +444,76 @@ def reopen_submission(db: Session, submission: Submission, *, reviewer: str, not
     db.refresh(submission)
     bump_state_version(db)
     return submission
+
+
+# --------------------------------------------------------------------------- #
+#  Corregir y eliminar (moderacion)
+# --------------------------------------------------------------------------- #
+# Lo que el moderador puede corregir: los datos de la tecnología. La identidad de quien
+# postula y su declaración de conflicto de interés son suyas y no se tocan.
+EDITABLE_FIELDS = {
+    "commercial_name": "nombre comercial", "inn_name": "DCI", "mechanism": "mecanismo", "manufacturer": "fabricante",
+    "indication": "indicación", "development_phase": "fase", "evidence_links": "enlaces",
+}
+
+
+def edit_submission(db: Session, submission: Submission, changes: dict, *, editor: str, note: str = "") -> Submission:
+    """Corrige los datos de la tecnología de una postulación que sigue en moderación."""
+    if submission.status != "recibida":
+        raise SubmissionRuleError("Solo se corrigen postulaciones en moderación. Reabra la postulación si necesita cambiarla.")
+    data = {key: value for key, value in (changes or {}).items() if key in EDITABLE_FIELDS and value is not None}
+    if not data:
+        raise SubmissionRuleError("No hay cambios que guardar.")
+    merged = {key: data.get(key, getattr(submission, key)) for key in EDITABLE_FIELDS}
+    if not (str(merged["commercial_name"] or "").strip() or str(merged["inn_name"] or "").strip()):
+        raise SubmissionRuleError("La tecnología reportada es obligatoria (nombre comercial o DCI).")
+    if not str(merged["indication"] or "").strip():
+        raise SubmissionRuleError("La indicación propuesta es obligatoria.")
+    for field, label in (("indication", "La indicación propuesta"), ("mechanism", "El mecanismo de acción")):
+        if len(str(merged[field] or "").strip()) > MAX_TEXT_CHARS:
+            raise SubmissionRuleError(f"{label} supera el máximo de {MAX_TEXT_CHARS} caracteres. Resuma el texto.")
+    if "evidence_links" in data:
+        links = data["evidence_links"] if isinstance(data["evidence_links"], list) else []
+        clean = list(dict.fromkeys(str(link).strip() for link in links if str(link).strip()))
+        if not clean:
+            raise SubmissionRuleError("La fuente de información es obligatoria: adjunte al menos un enlace.")
+        if len(clean) > MAX_LINKS:
+            raise SubmissionRuleError(f"Adjunte como máximo {MAX_LINKS} enlaces: deje los que mejor respaldan la postulación.")
+        for link in clean:
+            host = urlparse(link).hostname or ""
+            if not link.lower().startswith(("http://", "https://")) or len(link) > MAX_LINK_CHARS or "." not in host or " " in link:
+                raise SubmissionRuleError(f"Este enlace no parece una dirección web válida: {link[:80]}")
+        data["evidence_links"] = clean
+    changed = []
+    for key, value in data.items():
+        new = value if key == "evidence_links" else str(value).strip()
+        if getattr(submission, key) != new:
+            setattr(submission, key, new)
+            changed.append(EDITABLE_FIELDS[key])
+    if not changed:
+        raise SubmissionRuleError("No hay cambios que guardar.")
+    record_action(
+        db, entity_type="submissions", entity_id=str(submission.id), action="submission_edited",
+        new_value={"fields": changed, "note": (note or "").strip(), "by": editor},
+    )
+    db.commit()
+    db.refresh(submission)
+    return submission
+
+
+def delete_submission(db: Session, submission: Submission, *, actor: str, note: str) -> str:
+    """Elimina una postulación rechazada (ruido o datos personales que no deben conservarse)."""
+    if submission.status != "rechazada":
+        raise SubmissionRuleError(
+            "Solo se eliminan postulaciones rechazadas. Una en moderación se rechaza primero; una aceptada ya originó una señal."
+        )
+    if not (note or "").strip():
+        raise SubmissionRuleError("Explique por qué se elimina la postulación: queda en la bitácora.")
+    code = tracking_code(submission)
+    record_action(
+        db, entity_type="submissions", entity_id=str(submission.id), action="submission_deleted",
+        new_value={"tracking_code": code, "reason": submission.reject_reason, "note": note.strip(), "by": actor},
+    )
+    db.delete(submission)
+    db.commit()
+    return code

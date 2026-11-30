@@ -866,3 +866,45 @@ def render_institutional_html(doc: EvaluationDoc, tech: Technology | None = None
     from .report_html import render_evaluation_html
 
     return render_evaluation_html(doc, tech=tech, cycle_code=cycle_code)
+
+
+def delete_draft(db: Session, doc: EvaluationDoc, *, actor: str, reason: str) -> None:
+    """Elimina un expediente abierto por error y devuelve la tecnología a «priorizada».
+
+    Solo un borrador que nunca salió de redacción, sin revisores externos y sin
+    observaciones: de ahí en adelante ya es parte del expediente metodológico.
+    """
+    if doc.status != "borrador":
+        raise EvaluationRuleError("Solo se elimina un expediente en borrador. Uno que ya avanzó se conserva.")
+    if not (reason or "").strip():
+        raise EvaluationRuleError("Explique por qué se elimina el expediente: queda en la bitácora.")
+    versions = versions_of(db, doc.id)
+    if any(v.status != "borrador" for v in versions):
+        raise EvaluationRuleError("Este expediente ya pasó por revisión alguna vez: se conserva su historia y no se elimina.")
+    external = [a for a in assignments_of(db, doc.id) if a.kind == "externo" and a.status not in ("revocado", "declinado")]
+    if external:
+        raise EvaluationRuleError("Hay revisores externos invitados. Revoque sus invitaciones antes de eliminar el expediente.")
+    if comments_of(db, doc.id):
+        raise EvaluationRuleError("El expediente tiene observaciones registradas: se conserva.")
+    entry = (
+        db.query(CycleTechnology)
+        .filter(CycleTechnology.cycle_id == doc.cycle_id, CycleTechnology.technology_id == doc.technology_id)
+        .first()
+    )
+    if entry is not None and entry.frozen:
+        raise EvaluationRuleError("El ciclo está cerrado: sus expedientes no se eliminan.")
+    audit.record_action(
+        db, entity_type="evaluation_docs", entity_id=doc.id, action="report:delete",
+        old_value={"title": doc.title, "cycle_id": doc.cycle_id, "technology_id": doc.technology_id,
+                   "version": f"{doc.version_major}.{doc.version_minor}"},
+        new_value={"reason": reason.strip(), "actor": actor},
+    )
+    for model in (ReviewComment, ReviewAssignment, EvaluationVersion):
+        db.query(model).filter(model.doc_id == doc.id).delete(synchronize_session=False)
+    db.delete(doc)
+    # La tecnología vuelve a esperar su expediente.
+    if entry is not None and entry.status == "en_evaluacion":
+        entry.status = "priorizada"
+        tech = db.get(Technology, doc.technology_id)
+        if tech is not None and tech.status == "en_evaluacion":
+            tech.status = "priorizada"

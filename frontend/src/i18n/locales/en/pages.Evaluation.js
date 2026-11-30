@@ -299,4 +299,13 @@ export default {
   "Abrió el enlace el {fecha}": "Opened the link on {fecha}",
   "Aún no abre el enlace": "Has not opened the link yet",
   "Declinó el {fecha}": "Declined on {fecha}",
+
+  // Revisión de CRUD (7.32.0)
+  "Expediente eliminado. La tecnología volvió a «priorizada».": "Dossier deleted. The technology is back to «prioritised».",
+  "No se pudo eliminar el expediente": "The dossier could not be deleted",
+  "Elimina este expediente si se abrió por error. Solo en borrador, sin revisores externos ni observaciones. La tecnología vuelve a «priorizada».": "Deletes this dossier if it was opened by mistake. Only in draft, without external reviewers or comments. The technology goes back to «prioritised».",
+  "Eliminar expediente": "Delete dossier",
+  "Explique por qué se elimina el expediente.": "Explain why the dossier is being deleted.",
+  "Se borra el borrador con lo escrito hasta ahora y la tecnología vuelve a «priorizada», lista para abrir un expediente nuevo. No se puede deshacer; el motivo queda en la bitácora.": "The draft is erased with what has been written so far and the technology goes back to «prioritised», ready for a new dossier. It cannot be undone; the reason is kept in the audit log.",
+  "Por qué se elimina": "Why it is being deleted",
 };

@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.31.0 · actualizada el 29 de noviembre de 2026 (páginas públicas administrables: encender y apagar, textos, campos de la ficha y del formulario, logo propio y enlaces) |
+| **Versión del sistema** | 7.32.0 · actualizada el 29 de noviembre de 2026 (revisión de CRUD: corregir y eliminar postulaciones, eliminar un expediente abierto por error y recorrido completo de Configuración) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1018,6 +1018,16 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
 
 ---
 
+
+### Revisión de CRUD: corregir y eliminar postulaciones, y eliminar un expediente abierto por error (versión 7.32.0)
+
+Se recorrió cada módulo creando, leyendo, editando y eliminando, y cada panel de Configuración guardando y restaurando. Lo que faltaba:
+
+- **Postulaciones › Corregir:** mientras una postulación está en moderación, el moderador puede corregir los datos de la tecnología (nombre, DCI, indicación, fabricante, fase, mecanismo y enlaces). No se cambian el nombre, el correo ni la declaración de conflicto de interés de quien postuló. El cambio queda en el recorrido de la postulación.
+- **Postulaciones › Eliminar:** una postulación rechazada se puede eliminar, con motivo obligatorio. Sirve para ruido o cuando no deben conservarse los datos de quien postuló. En la bitácora quedan el radicado y el motivo.
+- **Evaluación › Eliminar expediente:** un expediente en borrador abierto por error se elimina, con motivo obligatorio, y la tecnología vuelve a «priorizada». Solo si nunca salió de borrador, no tiene revisores externos invitados ni observaciones.
+
+Lo que no se elimina, a propósito: una postulación aceptada (ya originó una señal), un expediente que ya avanzó, los parámetros metodológicos (se editan y se restauran), los criterios P1–P6 (son la matriz oficial), la bitácora y la base de conocimiento de búsquedas (solo suma).
 
 ### Páginas públicas administrables: encender, apagar, textos, campos, logo y enlaces (versión 7.31.0)
 
