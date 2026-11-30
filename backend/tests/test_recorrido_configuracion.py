@@ -51,7 +51,12 @@ def test_general_configuration_reads_and_saves_every_field_it_shows(api):  # noq
         assert after[key] == cfg[key], key
 
 
-def test_every_reset_and_action_endpoint_answers(api):  # noqa: F811
+def test_every_reset_and_action_endpoint_answers(api, monkeypatch):  # noqa: F811
+    from app import browser_backup
+
+    # La copia en el navegador abre su propia sesión contra la base del servidor: que lea la de la prueba
+    # (en CI la base del servidor es un archivo vacío y en el equipo de desarrollo es la base real).
+    monkeypatch.setattr(browser_backup, "SessionLocal", api.Session)
     for path in ("/api/config/source-options/reset", "/api/config/web-search/reset", "/api/config/prompts/reset",
                  "/api/intelligence/config/reset", "/api/config/public-site/reset", "/api/config/usage/reset",
                  "/api/config/scan-traces/clear", "/api/config/web-search/cooldowns/clear", "/api/intelligence/reindex"):
