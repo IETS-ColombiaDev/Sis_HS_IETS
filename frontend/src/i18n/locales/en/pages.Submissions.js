@@ -142,4 +142,20 @@ export default {
   "Rechazar": "Reject",
   "Aceptar y enviar a bandeja": "Accept and send to inbox",
   "Nota de revisión (obligatoria si rechaza)": "Review note (required if you reject)",
+
+  // Revisión de CRUD (7.32.0)
+  "Postulación corregida. El cambio quedó en su recorrido.": "Submission corrected. The change was recorded in its trail.",
+  "No se pudo corregir la postulación": "The submission could not be corrected",
+  "Postulación eliminada. El radicado y el motivo quedaron en la bitácora.": "Submission deleted. The tracking code and the reason were kept in the audit log.",
+  "No se pudo eliminar la postulación": "The submission could not be deleted",
+  "Corrige los datos de la tecnología (un nombre mal escrito, un enlace roto). No cambia quién postuló ni su declaración.": "Corrects the technology data (a misspelt name, a broken link). It does not change who submitted or their declaration.",
+  "Elimina la postulación rechazada (ruido o datos que no deben conservarse). Exige el motivo.": "Deletes the rejected submission (noise or data that must not be kept). The reason is required.",
+  "Corregir {name}": "Correct {name}",
+  "Guardar corrección": "Save correction",
+  "Solo se corrigen los datos de la tecnología. El nombre, el correo y la declaración de conflicto de interés de quien postuló no se cambian.": "Only the technology data is corrected. The submitter's name, email and conflict of interest declaration are not changed.",
+  "Enlaces a la fuente (uno por línea)": "Links to the source (one per line)",
+  "Por qué se corrige (opcional)": "Why it is being corrected (optional)",
+  "Explique por qué se elimina la postulación.": "Explain why the submission is being deleted.",
+  "Eliminar postulación": "Delete submission",
+  "La postulación se borra y no se puede recuperar. En la bitácora quedan el radicado y el motivo. Úsela para ruido o cuando no deban conservarse los datos de quien postuló.": "The submission is erased and cannot be recovered. The tracking code and the reason stay in the audit log. Use it for noise or when the submitter's data must not be kept.",
 };

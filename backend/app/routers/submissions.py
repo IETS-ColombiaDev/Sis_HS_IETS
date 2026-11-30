@@ -17,6 +17,7 @@ from ..deps import get_current_user, require_permission
 from ..models import Submission, User
 from ..rbac import P_STAGING_ASSIGN
 from ..schemas import (
+    SubmissionEditIn,
     SubmissionOut,
     SubmissionPublicAck,
     SubmissionPublicIn,
@@ -417,3 +418,44 @@ def reopen(
     except SubmissionRuleError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return _out(db, row)
+
+
+@router.put("/api/submissions/{submission_id}", response_model=SubmissionOut)
+def edit_submission(
+    submission_id: int,
+    payload: SubmissionEditIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(P_STAGING_ASSIGN)),
+):
+    """Corrige los datos de la tecnología mientras la postulación sigue en moderación.
+
+    No toca quién postuló ni su declaración de conflicto de interés.
+    """
+    row = db.get(Submission, submission_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Postulación no encontrada")
+    changes = payload.model_dump(exclude_unset=True)
+    note = changes.pop("note", "")
+    try:
+        submission_service.edit_submission(db, row, changes, editor=user.email, note=note)
+    except SubmissionRuleError as exc:
+        raise HTTPException(status_code=409 if "Solo se corrigen" in str(exc) else 422, detail=str(exc)) from exc
+    return _out(db, row)
+
+
+@router.delete("/api/submissions/{submission_id}")
+def delete_submission(
+    submission_id: int,
+    note: str = Query("", max_length=1000),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(P_STAGING_ASSIGN)),
+):
+    """Elimina una postulación rechazada. Exige el motivo; el radicado queda en la bitácora."""
+    row = db.get(Submission, submission_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Postulación no encontrada")
+    try:
+        code = submission_service.delete_submission(db, row, actor=user.email, note=note)
+    except SubmissionRuleError as exc:
+        raise HTTPException(status_code=409 if "Solo se eliminan" in str(exc) else 422, detail=str(exc)) from exc
+    return {"deleted": True, "tracking_code": code}

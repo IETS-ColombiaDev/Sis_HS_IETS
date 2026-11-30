@@ -194,6 +194,12 @@ def create_recommendation(
     return _out(db, rec)
 
 
+@router.get("/{rec_id}", response_model=RecommendationOut)
+def get_recommendation(rec_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Un informe por su número: lo usan los enlaces directos y las integraciones."""
+    return _out(db, _get(db, rec_id))
+
+
 @router.put("/{rec_id}", response_model=RecommendationOut)
 def update_recommendation(
     rec_id: int,
