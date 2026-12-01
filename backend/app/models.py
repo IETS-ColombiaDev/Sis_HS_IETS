@@ -318,6 +318,26 @@ class AssistantKnowledge(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+class ContentTranslation(Base):
+    """Traducción guardada de un texto de contenido (títulos de señales, fuentes).
+
+    Se traduce una vez con el modelo de IA y se reutiliza: la clave es la huella
+    del texto original y el idioma de destino. Es una caché: borrarla solo
+    obliga a traducir de nuevo.
+    """
+
+    __tablename__ = "content_translations"
+    __table_args__ = (UniqueConstraint("text_hash", "lang", name="uq_content_translation"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    text_hash: Mapped[str] = mapped_column(String(64), index=True)
+    lang: Mapped[str] = mapped_column(String(8), default="es")
+    original: Mapped[str] = mapped_column(Text, default="")
+    translated: Mapped[str] = mapped_column(Text, default="")
+    model: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AppMeta(Base):
     """Clave/valor para metadatos (version de estado para tiempo real, etc.)."""
 

@@ -85,7 +85,8 @@ async def sync_file(
     user: User = Depends(require_permission(P_INVIMA_SYNC)),
 ):
     """Ruta de contingencia prevista en el plan: carga del listado en CSV."""
-    content = await file.read()
+    # Se lee un byte más del máximo: un archivo enorme no llega entero a memoria.
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
     if not content:
         raise HTTPException(status_code=422, detail="El archivo está vacío.")
     if len(content) > MAX_UPLOAD_BYTES:

@@ -385,9 +385,9 @@ def assess(db: Session, tech: Technology, *, use_ai: bool = True, check_page: bo
         "assessed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     ai_error = ""
-    if use_ai and ai_service.is_enabled():
+    if use_ai and ai_service.enabled_for("analytics"):
         text, model = ai_service.generate(
-            _prompt(ctx, checks, base), system=SYSTEM, temperature=0.2, max_tokens=1200
+            _prompt(ctx, checks, base), system=SYSTEM, temperature=0.2, max_tokens=1200, purpose="analytics"
         )
         parsed = _parse_ai(text) if text and not text.startswith("[Error") else None
         if parsed:

@@ -15,7 +15,7 @@ import { GLOSSARY } from "../constants/glossary";
 import { PERM } from "../constants/methodology";
 import { downloadFromApi } from "../utils/download";
 import { fmtDate, fmtTime, t, ts } from "../i18n";
-import { aiLabel } from "../ai/status";
+import { aiLabel, aiFeature } from "../ai/status";
 import "./chat.css";
 
 const SUGGESTIONS = [
@@ -441,7 +441,7 @@ export default function Chat() {
   const [busy, setBusy] = useState("");
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
-  const aiOn = Boolean(status?.ai_enabled || status?.gemini_enabled);
+  const aiOn = aiFeature(status, "chat");
 
   useEffect(() => {
     const id = window.setTimeout(() => setQuery(search.trim()), 300);

@@ -644,6 +644,9 @@ class SystemStatus(BaseModel):
     ai_model: str = ""
     ai_ocr_enabled: bool = False
     ai_web_enabled: bool = False
+    # Usos de la IA encendidos (Configuración › IA) y modo de traducción de títulos.
+    ai_features: dict[str, bool] = {}
+    translation_mode: str = "otras_escrituras"
     password_login_enabled: bool = True
     environment: str = "development"
     password_min_length: int = 10

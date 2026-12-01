@@ -257,6 +257,32 @@ export default function PublicSitePanel({ toast }) {
         );
       })}
 
+      <Card data-testid="public-site-indexing">
+        <SectionTitle>{t("Buscadores (Google, Bing)")}</SectionTitle>
+        <label className="psp-index-toggle">
+          <input
+            type="checkbox"
+            checked={Boolean(data.config.search_indexing)}
+            disabled={busy === "indexing"}
+            data-testid="public-site-indexing-toggle"
+            onChange={(e) => {
+              const allow = e.target.checked;
+              run(
+                "indexing",
+                () => api.put("/config/public-site", { search_indexing: allow }),
+                allow ? t("Los buscadores pueden indexar las páginas públicas encendidas.") : t("Los buscadores ya no indexan el sitio.")
+              );
+            }}
+          />
+          <span>
+            <strong>{t("Permitir que los buscadores indexen las páginas públicas")}</strong>
+            <small>
+              {t("Apagado (recomendado mientras no se publique): robots.txt bloquea todo el sitio y cada respuesta lleva «noindex». Encendido: solo se indexan el buscador de expedientes, Transparencia y Postular, si están encendidas. El sistema interno y el portal del revisor nunca se indexan.")}
+            </small>
+          </span>
+        </label>
+      </Card>
+
       <Card data-testid="public-site-general">
         <SectionTitle>{t("Pie de página y logo")}</SectionTitle>
         <Textarea

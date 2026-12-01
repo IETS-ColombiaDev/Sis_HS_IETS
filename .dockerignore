@@ -36,3 +36,9 @@ frontend/.tmp*
 deploy/.env*
 deploy/backups
 *.dump
+
+# Pruebas y scripts de desarrollo: no van en la imagen (la CI los corre aparte)
+backend/tests
+backend/_probe_apis.py
+backend/bench_invima.py
+backend/smoke_test.py

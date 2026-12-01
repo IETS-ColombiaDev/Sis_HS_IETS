@@ -13,6 +13,7 @@ import { ScreeningScore } from "./TriageBoard";
 import { HORIZON_LABELS, STATUS_LABELS } from "../constants/methodology";
 import { GLOSSARY } from "../constants/glossary";
 import { fmtDateTime, intlLocale, t, ts } from "../i18n";
+import { aiFeature } from "../ai/status";
 
 const STATUSES = ["nuevo", "revisado", "priorizado", "descartado"];
 // Etiquetas de los valores: el valor en español es el que se guarda y se envía al servidor.
@@ -41,7 +42,7 @@ export default function FindingDetailModal({
   canGenerate = false,
 }) {
   if (!finding) return null;
-  const aiOn = Boolean(status?.ai_enabled ?? status?.gemini_enabled);
+  const aiOn = aiFeature(status, "scan");
 
   return (
     <Modal open={!!finding} onClose={onClose} title={t("Ficha de señal tecnológica")} width={720}>

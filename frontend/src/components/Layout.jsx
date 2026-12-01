@@ -483,6 +483,18 @@ function Header({ onToggle, onOpenGuide }) {
             <span className="header-guide-label">{t("Guía")}</span>
           </button>
         </Tooltip>
+        <Tooltip text={t("Pregunte dónde está algo o qué tiene pendiente (Ctrl+K).")}>
+          <button
+            type="button"
+            className="header-guide-btn"
+            aria-label={t("Preguntar al asistente de navegación")}
+            data-testid="header-nav-assistant"
+            onClick={() => window.dispatchEvent(new CustomEvent("nav-assistant:open"))}
+          >
+            <Icon name="chat" size={16} />
+            <span className="header-guide-label">{t("Asistente")}</span>
+          </button>
+        </Tooltip>
         <CycleSelector />
         <LanguageSwitch />
 

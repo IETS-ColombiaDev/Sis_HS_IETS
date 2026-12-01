@@ -31,6 +31,26 @@ GOVERNOR_LEVELS = {"A", "B"}
 LEVEL_RANK = {"A": 4, "B": 3, "C": 2, "D": 1, "E": 0, "": 0}
 
 
+
+SLIM_TEXT_MAX = 300
+
+
+def slim_payload(payload) -> dict:
+    """Solo los valores simples del primer nivel: sin secciones anidadas ni textos largos.
+
+    El crudo de un conector (p. ej. un estudio de ClinicalTrials.gov con resultados)
+    puede pesar cientos de KB; guardarlo también en la tecnología lo duplicaba.
+    """
+    if not isinstance(payload, dict):
+        return {}
+    out: dict = {}
+    for key, value in payload.items():
+        if isinstance(value, bool) or isinstance(value, (int, float)) or value is None:
+            out[key] = value
+        elif isinstance(value, str) and len(value) <= SLIM_TEXT_MAX:
+            out[key] = value
+    return out
+
 def enqueue(
     db: Session,
     sources: Iterable[Source],
@@ -701,7 +721,10 @@ def persist_record(
         "access_level": source.access_level or "",
         "catalog_code": source.catalog_code or "",
         "adapter_version": adapter_version,
-        "payload": payload,
+        # El registro completo vive una sola vez, en raw_records. Aquí solo los
+        # datos sueltos que leen los enlaces de la ficha (drug_code, k_number, url).
+        "raw_record_id": raw.id,
+        "payload": slim_payload(payload),
     }
 
     raw.finding_id = finding.id

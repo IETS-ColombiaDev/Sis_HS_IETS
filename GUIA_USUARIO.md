@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.33.0 · actualizada el 30 de noviembre de 2026 («Sugerir con IA» en postulaciones, fuentes, notas e informes de diseminación) |
+| **Versión del sistema** | 7.34.0 · actualizada el 30 de noviembre de 2026 (ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1018,6 +1018,18 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
 
 ---
 
+
+### Ajustes de la IA, títulos traducidos, buscadores y formularios más compactos (versión 7.34.0)
+
+- **Títulos en otro idioma, traducidos.** Algunas fuentes publican en japonés (PMDA), chino, coreano u otras escrituras. La bandeja de entrada y Señales muestran esos títulos en el idioma de la interfaz; debajo queda «Traducido · original: …» para buscarlos en la fuente. Cada título se traduce una vez con la IA y se guarda. Sin IA se ve el original.
+- **Configuración › Ajustes de la IA** (grupo «Inteligencia artificial»):
+  - Encender o apagar la IA por uso: asistente de consulta, asistente de navegación, «Sugerir con IA», redacción, lectura en la vigilancia, análisis y traducción de títulos. Un uso apagado responde sin IA (reglas, buscador local o el respaldo de cada pantalla).
+  - Temperatura de cada uso: baja para extraer y clasificar, más alta para redactar.
+  - Tokens máximos por respuesta, tiempo de espera y diversidad (top-p).
+  - Qué títulos se traducen: solo los de otra escritura (por omisión), todo lo que no esté en el idioma de la interfaz, o nada.
+- **Buscadores (Configuración › Páginas públicas):** apagado por omisión. Encendido, Google y Bing pueden indexar solo el buscador de expedientes, Transparencia y Postular (si están encendidas). El sistema interno y el portal del revisor nunca se indexan.
+- **Asistente de navegación:** botón «Asistente» en la cabecera, junto a «Guía» (o Ctrl+K). Responde «¿qué tengo pendiente?» con las cifras de hoy (bandeja, postulaciones, filtrado, avisos y ciclo abierto). Sin IA, si no encuentra la tarea, propone las pantallas que mencionan lo que preguntó.
+- **Formularios más compactos:** campos, botones, ventanas y tarjetas ocupan menos alto. En el celular los campos conservan su tamaño para tocarlos con el dedo.
 
 ### «Sugerir con IA» en postulaciones, fuentes, notas e informes (versión 7.33.0)
 

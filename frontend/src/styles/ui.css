@@ -59,7 +59,7 @@ body {
   cursor: not-allowed;
 }
 .btn--sm { padding: 6px 12px; font-size: 13px; min-height: 32px; border-radius: 9px; }
-.btn--md { padding: 9px 16px; font-size: 14px; min-height: 40px; }
+.btn--md { padding: 7px 14px; font-size: 14px; min-height: 36px; }
 .btn--lg { padding: 12px 22px; font-size: 15px; min-height: 48px; }
 
 .btn--primary { background: #2563eb; border-color: #2563eb; color: #fff; box-shadow: 0 1px 2px rgba(29, 78, 216, 0.25); }
@@ -105,27 +105,27 @@ body {
 /*  Campos de formulario                                               */
 /* ------------------------------------------------------------------ */
 .field {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   min-width: 0;
 }
 .field-label {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--ink-2);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .field-required {
   color: #ef4444;
 }
 .field-control {
   width: 100%;
-  min-height: 42px;
-  padding: 9px 12px;
+  min-height: 36px;
+  padding: 6px 11px;
   border: 1.5px solid #dfe4ec;
-  border-radius: 10px;
+  border-radius: 9px;
   font-size: 14px;
   color: var(--ink);
   background: #fff;
@@ -157,7 +157,7 @@ body {
 .field-textarea {
   resize: vertical;
   line-height: 1.5;
-  min-height: 88px;
+  min-height: 72px;
 }
 .field-select {
   appearance: none;
@@ -171,7 +171,7 @@ body {
 }
 .field-control[type="date"],
 .field-control[type="datetime-local"] {
-  min-height: 42px;
+  min-height: 36px;
 }
 .field-control[type="checkbox"],
 .field-control[type="radio"] {
@@ -182,7 +182,7 @@ body {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 5px;
+  margin-top: 3px;
   font-size: 12px;
 }
 .field-help {
@@ -350,12 +350,12 @@ main textarea:not(.field-control):focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 18px 22px 16px;
+  padding: 14px 18px 12px;
   border-bottom: 1px solid #eef1f5;
   flex-shrink: 0;
 }
 .ui-modal-head h3 {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
   color: var(--ink);
 }
@@ -380,7 +380,7 @@ main textarea:not(.field-control):focus-visible {
   box-shadow: var(--ring);
 }
 .ui-modal-body {
-  padding: 22px;
+  padding: 16px 18px;
   overflow-y: auto;
   flex: 1;
   min-height: 0;
@@ -390,7 +390,7 @@ main textarea:not(.field-control):focus-visible {
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 14px 22px;
+  padding: 10px 18px;
   border-top: 1px solid #eef1f5;
   background: #fafbfd;
   flex-shrink: 0;
@@ -412,6 +412,11 @@ main textarea:not(.field-control):focus-visible {
   }
   .ui-modal-foot .btn {
     flex: 1 1 auto;
+  }
+  /* En pantallas táctiles los campos conservan un alto cómodo para el dedo. */
+  .field-control {
+    min-height: 42px;
+    padding: 9px 12px;
   }
 }
 

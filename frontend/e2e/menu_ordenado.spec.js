@@ -65,7 +65,7 @@ test("Configuracion agrupa las pestañas por tema y explica la que esta abierta"
     "Datos y respaldo",
     "Apariencia",
   ]);
-  await expect(page.locator(".settings-menu button")).toHaveCount(12);
+  await expect(page.locator(".settings-menu button")).toHaveCount(13);
   await expect(page.getByTestId("settings-about")).toContainText("Gobierno metodológico");
   await page.locator(".settings-menu").getByRole("button", { name: "Tareas programadas" }).click();
   await expect(page).toHaveURL(/tab=programacion/);

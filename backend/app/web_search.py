@@ -495,6 +495,7 @@ def ai_queries(source, profile: dict, cfg: dict, context: str = "") -> list[str]
             temperature=0.3,
             max_tokens=400,
             timeout=40,
+            purpose="scan",
         )
     except Exception:  # noqa: BLE001
         return []

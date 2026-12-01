@@ -56,7 +56,7 @@ def _clean(values: dict | None) -> dict[str, str]:
 
 def _ai(prompt: str, fields: tuple[str, ...], *, max_tokens: int = 900, validate=None, limits: dict | None = None) -> tuple[dict[str, dict], str]:
     """Pide JSON al modelo de IA y deja solo los campos pedidos, válidos y con su razón."""
-    text, model = ai_service.generate(prompt, system=ai_service.SYSTEM_ANALYST, temperature=0.2, max_tokens=max_tokens, timeout=60)
+    text, model = ai_service.generate(prompt, system=ai_service.SYSTEM_ANALYST, temperature=0.2, max_tokens=max_tokens, timeout=60, purpose="suggest")
     if not text or text.startswith("[Error"):
         return {}, model
     data = _parse(text)
@@ -174,7 +174,7 @@ def suggest_submission(db: Session, values: dict, *, use_ai: bool = True) -> dic
     learned = _vote(rows, ("inn_name", "manufacturer", "development_phase"),
                     "La misma tecnología ya está registrada en el sistema con ese valor ({n} registro(s)).")
 
-    ai_on = bool(use_ai and ai_service.is_enabled())
+    ai_on = bool(use_ai and ai_service.enabled_for("suggest"))
 
     def call():
         known = "\n".join(f"- {r['inn_name'] or '-'} | {r['manufacturer'] or '-'} | {r['development_phase'] or '-'}" for r in rows) or "(no está registrada)"
@@ -287,7 +287,7 @@ def suggest_source(db: Session, values: dict, *, source_id: int | None = None, u
     learned = _vote(rows, ("category", "access_level", "connector", "sync_frequency", "country", "language"),
                     "Otras {n} fuente(s) del mismo dominio en el catálogo tienen ese valor.")
 
-    ai_on = bool(use_ai and ai_service.is_enabled())
+    ai_on = bool(use_ai and ai_service.enabled_for("suggest"))
 
     def validate(field: str, value: str):
         if field == "category":
@@ -354,7 +354,7 @@ def suggest_note(db: Session, values: dict, *, editing: bool = False, use_ai: bo
                 "reason": f"La nota habla de lo mismo que la señal «{name}» (parecido {score:.2f}).",
             }
 
-    ai_on = bool(use_ai and ai_service.is_enabled())
+    ai_on = bool(use_ai and ai_service.enabled_for("suggest"))
 
     def call():
         prompt = f"""Propón un título corto (hasta 80 caracteres, sin punto final) para esta nota del equipo de escaneo de horizonte. Usa solo lo que dice la nota.
@@ -403,7 +403,7 @@ def suggest_recommendation(db: Session, values: dict, *, recommendation_id: int 
     learned = _vote(impacts, ("impact",), "{n} informe(s) de señales parecidas tienen ese impacto.")
 
     fields = tuple(f for f in RECOMMENDATION_FIELDS if f != "content" or not values.get("content", "").strip())
-    ai_on = bool(use_ai and ai_service.is_enabled())
+    ai_on = bool(use_ai and ai_service.enabled_for("suggest"))
 
     def validate(field: str, value: str):
         if field == "impact":

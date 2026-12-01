@@ -1,10 +1,10 @@
 """Estado del sistema y version de estado para tiempo real."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Body, Depends, Header, Response
 from sqlalchemy.orm import Session
 
-from .. import __version__, ai_service, branding, firebase_db
+from .. import __version__, ai_service, ai_tuning, branding, firebase_db
 from ..config import settings
 from ..database import get_db
 from ..deps import get_current_user
@@ -41,6 +41,8 @@ def system_status():
         ai_model=model,
         ai_ocr_enabled=ai_service.ocr_enabled(),
         ai_web_enabled=ai_service.web_assist_enabled(),
+        ai_features=ai_tuning.public_flags()["features"],
+        translation_mode=ai_tuning.public_flags()["translation_mode"],
         firebase_db_enabled=bool(fb.get("enabled")),
         firebase_db_synced=bool(fb.get("synced")),
         firebase_db_name=str(fb.get("database") or ""),
@@ -52,6 +54,21 @@ def get_branding(response: Response, db: Session = Depends(get_db)):
     """Logo institucional. Es público: lo usan el ingreso y las pantallas públicas."""
     response.headers["Cache-Control"] = "no-cache"
     return branding.get_logo(db)
+
+
+@router.post("/translate")
+def translate_texts(
+    payload: dict = Body(...),
+    ui_language: str = Header(default="es", alias="X-UI-Language"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Traduce títulos en otro idioma al de la interfaz (se guardan: cada uno se traduce una vez)."""
+    from .. import translation_service
+
+    texts = payload.get("texts") if isinstance(payload, dict) else None
+    lang = str(payload.get("lang") or ui_language) if isinstance(payload, dict) else ui_language
+    return translation_service.translate(db, texts if isinstance(texts, list) else [], lang)
 
 
 @router.get("/realtime/version", response_model=StateVersionOut)

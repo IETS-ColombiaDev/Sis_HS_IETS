@@ -193,7 +193,9 @@ def current_model() -> str:
 GENERATE_TIMEOUT_S = 90
 
 
-def _generate(prompt: str, system: str | None = None, temperature: float = 0.4) -> tuple[str, str]:
+def _generate(
+    prompt: str, system: str | None = None, temperature: float = 0.4, top_p: float | None = None, max_tokens: int | None = None
+) -> tuple[str, str]:
     """Genera texto. Devuelve (texto, modelo_usado)."""
     model_name = detect_model()
     if not model_name:
@@ -203,7 +205,11 @@ def _generate(prompt: str, system: str | None = None, temperature: float = 0.4) 
         model = genai.GenerativeModel(
             model_name,
             system_instruction=system or None,
-            generation_config={"temperature": temperature},
+            generation_config={
+                "temperature": temperature,
+                **({"top_p": top_p} if top_p is not None else {}),
+                **({"max_output_tokens": max_tokens} if max_tokens else {}),
+            },
         )
         # Sin timeout la libreria puede esperar indefinidamente y colgar la vigilancia.
         resp = model.generate_content(prompt, request_options={"timeout": GENERATE_TIMEOUT_S})

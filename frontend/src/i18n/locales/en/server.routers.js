@@ -491,6 +491,7 @@ export const patterns = [
     en: "Incorrect email or password. You have $1 attempt(s) left before the account is locked.",
   },
   { re: /^Credencial de Google inválida: (.+)$/, en: "Invalid Google credential: $1" },
+  { re: /^Credencial de Google inválida o vencida\. Vuelva a ingresar con Google\.$/, en: "Invalid or expired Google credential. Sign in with Google again." },
 
   // ---------------------------------------------------------------- backup.py
   { re: /^No se pudo restaurar: (.+)$/, en: (m, ts) => `Could not restore: ${ts(m[1])}` },
