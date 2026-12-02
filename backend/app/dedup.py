@@ -1,4 +1,4 @@
-"""Desduplicacion difusa de tecnologias (RF09, fase 3 del plan).
+"""Deduplicacion difusa de tecnologias (RF09, fase 3 del plan).
 
 La captura ya evita el duplicado exacto por `content_hash`, pero eso solo
 detecta la misma pagina traida dos veces. La misma tecnologia llega con nombres

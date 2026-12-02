@@ -170,7 +170,7 @@ export default {
     "Signals without a confirmed technology type. They cannot enter a cycle until they are classified.",
   "Señales de esta página con clúster y tipología: se pueden asignar ya.":
     "Signals on this page with cluster and technology type: they can be assigned now.",
-  "La misma tecnología aparece en otras fuentes (mismo NCT o nombre/DCI equivalente según el umbral de desduplicación). Cada fuente adicional suma 5 puntos al orden de la bandeja, máximo 15. Solo ordena: no cambia el cribado, el %P ni la importancia clínica.":
+  "La misma tecnología aparece en otras fuentes (mismo NCT o nombre/DCI equivalente según el umbral de deduplicación). Cada fuente adicional suma 5 puntos al orden de la bandeja, máximo 15. Solo ordena: no cambia el cribado, el %P ni la importancia clínica.":
     "The same technology appears in other sources (same NCT or equivalent name/INN according to the deduplication threshold). Each additional source adds 5 points to the inbox ordering, up to 15. It only affects ordering: it does not change the screening score, the %P or the clinical importance.",
   "Datos de producto leídos en la captura (conector, IA o reglas sobre el texto): forma farmacéutica, concentración y vía para medicamentos; marca y modelo para dispositivos. Confírmelos o corríjalos al clasificar.":
     "Product data read at capture (connector, AI or rules applied to the text): pharmaceutical form, strength and route for medicines; brand and model for devices. Confirm or correct them when classifying.",

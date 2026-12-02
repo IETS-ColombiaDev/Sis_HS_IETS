@@ -139,7 +139,7 @@ export default {
   "Similitud para proponer fusión (%)": "Similarity to propose a merge (%)",
   "Sobre este porcentaje el sistema propone fusionar dos registros; la fusión siempre la confirma un evaluador. También define cuándo dos señales de fuentes distintas son la misma tecnología (corroboración).":
     "Above this percentage the system proposes merging two records; the merge is always confirmed by an assessor. It also defines when two signals from different sources are the same technology (corroboration).",
-  "{spec}, Módulo 2 (desduplicación): sobre 85 % de similitud se propone la fusión.":
+  "{spec}, Módulo 2 (deduplicación): sobre 85 % de similitud se propone la fusión.":
     "{spec}, Module 2 (de-duplication): above 85% similarity the merge is proposed.",
   "Similitud con registro INVIMA (%)": "Similarity to an INVIMA registration (%)",
   "Desde este porcentaje se sugiere que la tecnología ya tiene registro sanitario vigente en el índice local del INVIMA. Es una sugerencia que confirma el evaluador.":

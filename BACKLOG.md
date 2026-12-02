@@ -25,7 +25,7 @@ Ordenado según el [Plan de actualización por fases](Plan_Fases_Actualizacion_P
 10. [Diagrama: motor de priorización %P](#diagrama-motor-de-priorización-p)
 11. [Diagrama: bitácora inmutable](#diagrama-bitácora-inmutable)
 12. [Diagrama: pipeline de vigilancia y staging](#diagrama-pipeline-de-vigilancia-y-staging)
-13. [Diagrama: filtrado, desduplicación y compuerta de novedad](#diagrama-filtrado-desduplicación-y-compuerta-de-novedad)
+13. [Diagrama: filtrado, deduplicación y compuerta de novedad](#diagrama-filtrado-deduplicación-y-compuerta-de-novedad)
 14. [Diagrama: despliegue](#diagrama-despliegue)
 15. [Matriz RBAC de cinco perfiles](#matriz-rbac-de-cinco-perfiles)
 16. [Mapa de módulos y rutas](#mapa-de-módulos-y-rutas)
@@ -45,7 +45,7 @@ Ordenado según el [Plan de actualización por fases](Plan_Fases_Actualizacion_P
 | **0** | Fundaciones: auditoría, RBAC y regresión | RNF transversales | **Cerrada** (parcial en infraestructura) | `audit.py`, `rbac.py`, `smoke_test.py` |
 | **1** | Ciclos, clústeres, tipologías y staging | RF03, RF04, RF05, RF06, RF07, RF08 | **Cerrada** | `cycle_service.py`, `methodology.py`, `/ciclos`, `/bandeja-entrada` |
 | **2** | Motor oficial de priorización (%P) | Matriz P1–P6 (módulo 3) | **Cerrada** | `priority_engine.py`, `/priorizacion` |
-| **3** | Filtrado, desduplicación difusa e INVIMA | RF09, RF10, RF11, RF12 | **Cerrada** (índice INVIMA con contingencia) | `dedup.py`, `invima.py`, `screening_service.py`, `/filtrado` |
+| **3** | Filtrado, deduplicación difusa e INVIMA | RF09, RF10, RF11, RF12 | **Cerrada** (índice INVIMA con contingencia) | `dedup.py`, `invima.py`, `screening_service.py`, `/filtrado` |
 | **4** | Ingesta ampliada: conectores y portal reactivo | RF01, RF02, RF03, RF04 | **Cerrada** (WHO ICTRP por lote; sin Celery/Redis) | `ingest/`, `ingest_service.py`, `/postular`, `/postulaciones` |
 | **5** | Evaluación temprana, Mini-HTA y revisión por pares | RF13, RF14, RF15, RF16 | **Cerrada** (PDF por HTML/impresión; sin SMTP) | `evaluation_service.py`, `/evaluacion`, `/revisar/:token` |
 | **6** | Dashboard estratégico, ficha pública, boletines | RF17, RF18, RF19, RF20 | **Cerrada** (sin SMTP; Recharts conservado) | `strategy_service.py`, `ttm.py`, `/dashboards`, `/expedientes`, `/boletines` |
@@ -81,7 +81,7 @@ Estado real verificado contra el código en la fecha de esta actualización.
 | RF06 | Taxonomía de 6 clústeres de salud | 1 | **Hecho** | Tabla `clusters` con semilla parametrizable y sugerencia por CIE-10 y MeSH |
 | RF07 | Clasificación por 7 tipologías tecnológicas | 1 | **Hecho** | Tabla `tech_types` con mapeo de los 4 tipos heredados |
 | RF08 | Asignación de señales al ciclo activo | 1 | **Hecho** | `POST /api/technologies/assign-to-cycle`, rechaza lo no clasificado |
-| RF09 | Desduplicación difusa | 3 | **Hecho** | `dedup.py` con Levenshtein, Jaro-Winkler y token sorting; propuesta con evidencia y confirmación humana |
+| RF09 | Deduplicación difusa | 3 | **Hecho** | `dedup.py` con Levenshtein, Jaro-Winkler y token sorting; propuesta con evidencia y confirmación humana |
 | RF10 | Criterio de novedad e innovación | 3 | **Hecho** | Cuatro vías en `NoveltyAssessment`, compuerta que bloquea el paso a priorización |
 | RF11 | Verificación regulatoria INVIMA | 3 | **Hecho (con contingencia)** | Índice local sincronizado desde datos.gov.co y por archivo plano; alerta a los 30 días |
 | RF12 | Listado Único depurado por clúster | 3 | **Hecho** | `GET /api/screening/unique-list/{ciclo}` y exportación CSV |
@@ -281,7 +281,7 @@ flowchart LR
 
   subgraph TRABAJO["Trabajo sobre la tecnología"]
     ASG["Asignada al ciclo"]
-    DUP["Desduplicación difusa<br/>fusión confirmada por humano"]
+    DUP["Deduplicación difusa<br/>fusión confirmada por humano"]
     NOV["Verificación de novedad<br/>+ cruce INVIMA"]
     FIL["Filtrada / apta<br/>Listado Único por clúster"]
     EXC["Excluida<br/>motivo tipificado"]
@@ -792,7 +792,7 @@ flowchart TD
 
 ---
 
-## Diagrama: filtrado, desduplicación y compuerta de novedad
+## Diagrama: filtrado, deduplicación y compuerta de novedad
 
 El módulo se interpone entre la asignación al ciclo y la matriz `%P`. Nada avanza sin pasar por él, y ninguna de sus tres decisiones se toma sin una persona.
 
@@ -800,7 +800,7 @@ El módulo se interpone entre la asignación al ciclo y la matriz `%P`. Nada ava
 flowchart TD
   START["Tecnologías asignadas al ciclo"] --> SCAN["POST /screening/merges/scan"]
 
-  subgraph DEDUP["RF09 · Desduplicación difusa"]
+  subgraph DEDUP["RF09 · Deduplicación difusa"]
     SCAN --> BLOCK["Bloqueo por prefijo normalizado<br/>evita el producto cartesiano"]
     BLOCK --> NCT{"¿Comparten NCT?"}
     NCT -->|Sí| CERT["Coincidencia determinista · 100"]

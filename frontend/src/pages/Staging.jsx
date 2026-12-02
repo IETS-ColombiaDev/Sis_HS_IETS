@@ -1137,7 +1137,7 @@ export default function Staging() {
               id="stg-inn"
               disabled={editing.readOnly}
               label={t("Denominación común internacional (DCI)")}
-              hint={t("Nombre genérico del principio activo (INN). Mejora la desduplicación y el cruce con el INVIMA.")}
+              hint={t("Nombre genérico del principio activo (INN). Mejora la deduplicación y el cruce con el INVIMA.")}
               value={editing.inn_name || ""}
               onChange={(e) => setEditing({ ...editing, inn_name: e.target.value })}
             />

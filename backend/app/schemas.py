@@ -1166,7 +1166,7 @@ class PriorityHistoryEvent(BaseModel):
 
 
 # =========================================================================== #
-#  FASE 3 - Filtrado, desduplicacion e INVIMA
+#  FASE 3 - Filtrado, deduplicacion e INVIMA
 # =========================================================================== #
 class TechnologyBrief(BaseModel):
     """Ficha minima para comparar dos registros lado a lado."""

@@ -29,7 +29,7 @@ export const GLOSSARY = {
     t("Quitar duplicados, confirmar que la tecnología es novedosa para Colombia (cruzando con INVIMA) y armar el Listado Único por grupo de enfermedad."),
   listado_unico:
     t("Listado Único: las tecnologías ya depuradas, sin duplicados, agrupadas por clúster. Es la entrada a la priorización."),
-  desduplicacion:
+  deduplicacion:
     t("El sistema propone pares que parecen la misma tecnología (nombres parecidos). Usted confirma si se fusionan o si son distintas."),
   novedad:
     t("Criterio de novedad: la tecnología no está disponible en el país, o es una nueva indicación, forma o combinación. Se verifica con el índice del INVIMA."),
@@ -146,7 +146,7 @@ export const GLOSSARY = {
   fa_sin_tipologia: t("Señales sin tipología confirmada. No pueden entrar a un ciclo hasta clasificarlas."),
   fa_listas_asignar: t("Señales de esta página con clúster y tipología: se pueden asignar ya."),
   fa_corroborada:
-    t("La misma tecnología aparece en otras fuentes (mismo NCT o nombre/DCI equivalente según el umbral de desduplicación). Cada fuente adicional suma 5 puntos al orden de la bandeja, máximo 15. Solo ordena: no cambia el cribado, el %P ni la importancia clínica."),
+    t("La misma tecnología aparece en otras fuentes (mismo NCT o nombre/DCI equivalente según el umbral de deduplicación). Cada fuente adicional suma 5 puntos al orden de la bandeja, máximo 15. Solo ordena: no cambia el cribado, el %P ni la importancia clínica."),
   fa_datos_producto:
     t("Datos de producto leídos en la captura (conector, IA o reglas sobre el texto): forma farmacéutica, concentración y vía para medicamentos; marca y modelo para dispositivos. Confírmelos o corríjalos al clasificar."),
   fa_condicion:
