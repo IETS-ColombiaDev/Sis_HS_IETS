@@ -2015,8 +2015,8 @@ solo `/expedientes`, `/transparencia` y `/postular` encendidas. Toda respuesta f
 `X-Robots-Tag: noindex, nofollow`.
 
 **Asistente de navegación.** `/api/chat/navigate` recibe ahora las cifras pendientes del perfil (`_pending_for`):
-bandeja, postulaciones, filtrado, avisos sin leer y ciclo abierto. Botón «Asistente» en la cabecera (evento
-`nav-assistant:open`), pulso al iniciar y etiqueta visible desde 1440 px. Sin IA, si no hay tarea que coincida,
+bandeja, postulaciones, filtrado, avisos sin leer y ciclo abierto. El botón en la cabecera se quitó en 7.34.1 porque
+la cargaba demasiado; queda el botón flotante (y el evento `nav-assistant:open`), pulso al iniciar y etiqueta visible desde 1440 px. Sin IA, si no hay tarea que coincida,
 propone pantallas por palabras.
 
 **Seguridad.**
