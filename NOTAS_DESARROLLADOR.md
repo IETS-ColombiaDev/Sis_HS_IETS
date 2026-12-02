@@ -2045,3 +2045,11 @@ mediano de 40 a 36 px. En pantallas de 640 px o menos los campos vuelven a 42 px
 - El portal del revisor externo entrega el cuerpo completo del expediente, incluidos campos presupuestales.
 - Los evaluadores sin `analytics:restricted` ven los campos presupuestales del expediente tras firmar su declaración.
 - Cualquier perfil con sesión puede usar el asistente de consulta (llamadas pagas) sin cupo por persona.
+
+## 7.34.2: «deduplicación» y foco de las ventanas
+
+- «Desduplicación» se corrige por «deduplicación» en pantallas, glosario, traducciones, código y documentos.
+  La llave del glosario pasa a `GLOSSARY.deduplicacion`.
+- `Modal.jsx`: el foco automático al primer campo (30 ms después de abrir) ya no se aplica si el foco ya está
+  dentro del modal. Antes, quien entraba rápido a otro campo escribía en el primero; era la falla intermitente
+  de `boletines_robustos.spec.js` (el mensaje del líder quedaba pegado al título) que dejaba en rojo el E2E de CI.

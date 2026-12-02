@@ -125,7 +125,7 @@ export default {
   "Sugerir clasificación": "Suggest classification",
   "Nombre comercial": "Brand name",
   "Denominación común internacional (DCI)": "International nonproprietary name (INN)",
-  "Nombre genérico del principio activo (INN). Mejora la desduplicación y el cruce con el INVIMA.": "Generic name of the active ingredient (INN). Improves deduplication and cross-checking against INVIMA.",
+  "Nombre genérico del principio activo (INN). Mejora la deduplicación y el cruce con el INVIMA.": "Generic name of the active ingredient (INN). Improves deduplication and cross-checking against INVIMA.",
   "Datos de producto": "Product details",
   "Forma farmacéutica": "Dosage form",
   "Ej. tableta, solución inyectable": "E.g. tablet, solution for injection",

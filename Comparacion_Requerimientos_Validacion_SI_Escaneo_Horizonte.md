@@ -142,7 +142,7 @@ Las mediciones de Render se tomaron con el servicio ya despierto. El arranque en
 
 ---
 
-### RF09 — Desduplicación inteligente (umbral 85 %)
+### RF09 — Deduplicación inteligente (umbral 85 %)
 
 | Campo de la matriz | Valor |
 |---|---|

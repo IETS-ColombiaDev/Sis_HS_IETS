@@ -7,7 +7,7 @@ con todas las celdas concatenadas, p. ej.:
     "AZD0754 prostate cancer AZD0754 - Phase I Close Mechanism: STEAP2 CAR-T
      Area under investigation:prostate cancer Molecule size: Large molecule"
 
-Usar ese texto como nombre de la tecnologia rompe la ficha, la desduplicacion y
+Usar ese texto como nombre de la tecnologia rompe la ficha, la deduplicacion y
 el tablero. Este modulo separa la fila en sus campos: identificador del producto
 (codigo o nombre comercial con su DCI), indicacion, area terapeutica, fase,
 mecanismo y rotulos auxiliares. La fila original nunca se descarta: quien llama

@@ -655,7 +655,7 @@ class PriorityScore(Base):
 
 
 # =========================================================================== #
-#  FASE 3 - Filtrado, desduplicacion e INVIMA
+#  FASE 3 - Filtrado, deduplicacion e INVIMA
 # =========================================================================== #
 class MergeProposal(Base):
     """Par de tecnologias que el motor difuso propone fusionar (RF09).

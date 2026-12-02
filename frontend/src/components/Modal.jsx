@@ -23,8 +23,10 @@ export default function Modal({ open, onClose, title, children, footer, width = 
     };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
-    // Foco al primer campo editable; si no hay, al dialogo.
+    // Foco al primer campo editable; si no hay, al dialogo. Si el usuario ya entró a un campo
+    // del modal, no se le quita el foco: lo que escriba iría a parar al primer campo.
     const focusTimer = setTimeout(() => {
+      if (box.current?.contains(document.activeElement)) return;
       const field = box.current?.querySelector(
         ".ui-modal-body input:not([type=hidden]):not([disabled]), .ui-modal-body select:not([disabled]), .ui-modal-body textarea:not([disabled])"
       );
