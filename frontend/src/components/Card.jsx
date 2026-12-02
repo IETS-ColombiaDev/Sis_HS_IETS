@@ -8,7 +8,7 @@ import { t } from "../i18n";
  * varias pantallas venian repitiendo a mano: un `SectionTitle` seguido de un
  * parrafo de contexto. Sin ellos el componente se comporta como antes.
  */
-export function Card({ children, style, padding = 20, title, hint, actions, className, "data-testid": testId }) {
+export function Card({ children, style, padding = 18, title, hint, actions, className, "data-testid": testId }) {
   const hasHeader = Boolean(title || actions);
   return (
     <div className={`ui-card${className ? ` ${className}` : ""}`} data-testid={testId} style={{ padding, ...style }}>

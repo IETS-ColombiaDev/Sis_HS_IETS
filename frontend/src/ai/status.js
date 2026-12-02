@@ -27,3 +27,11 @@ export function aiLabel(status) {
   const detail = [aiProviderName(status), aiModel(status) || t("modelo automático")].filter(Boolean).join(" · ");
   return detail ? t("Modelo de IA: {detalle}", { detalle: detail }) : t("Modelo de IA");
 }
+
+/**
+ * Hay IA y ese uso está encendido (Configuración › Ajustes de la IA).
+ * Usos: chat, nav, suggest, writing, scan, analytics, translation.
+ */
+export function aiFeature(status, name) {
+  return aiEnabled(status) && status?.ai_features?.[name] !== false;
+}

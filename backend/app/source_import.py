@@ -439,7 +439,7 @@ def _ai_review(new: list[dict], *, rows_by_key: dict[str, dict]) -> str:
         )
         try:
             text, _model = ai_service.generate(
-                prompt, system=ai_service.SYSTEM_ANALYST, temperature=0.2, max_tokens=2600, timeout=90
+                prompt, system=ai_service.SYSTEM_ANALYST, temperature=0.2, max_tokens=2600, timeout=90, purpose="scan"
             )
         except Exception:  # noqa: BLE001
             continue

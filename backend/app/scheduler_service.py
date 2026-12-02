@@ -290,6 +290,17 @@ def run_dedup(db: Session, *, origin: str = "programado", triggered_by: str = "p
     )
     run.detail = {**(run.detail or {}), **{k: result.get(k) for k in ("refreshed", "pending", "threshold")}}
     _commit(db, run)
+    # Una vez al día también se limpian los registros operativos vencidos.
+    try:
+        from . import retention
+
+        removed = retention.purge(db)
+        if any(removed.values()):
+            run.detail = {**(run.detail or {}), "limpieza": removed}
+            _commit(db, run)
+    except Exception:  # noqa: BLE001 - la limpieza nunca hace fallar el barrido
+        log.exception("Limpieza de registros operativos")
+        db.rollback()
     if created:
         notify(
             db,

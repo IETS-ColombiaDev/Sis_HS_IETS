@@ -20,6 +20,7 @@ import HorizonRulesPanel from "../components/HorizonRulesPanel";
 import BrandingPanel from "../components/BrandingPanel";
 import { ConfigChecklist, ConfigHistory } from "../components/ConfigChecklist";
 import PublicSitePanel from "../components/PublicSitePanel";
+import AiTuningPanel from "../components/AiTuningPanel";
 import { t, ts, intlLocale, fmtDateTime } from "../i18n";
 
 // Las pestañas, agrupadas por tema y en el orden en que se suelen configurar.
@@ -44,6 +45,7 @@ const TAB_GROUPS = [
     title: t("Inteligencia artificial"),
     tabs: [
       { id: "ia", label: t("Integración con IA"), icon: "spark", about: t("Proveedor, llave, modelo y lectura de sitios con OCR.") },
+      { id: "ia_ajustes", label: t("Ajustes de la IA"), icon: "sliders", about: t("Dónde se usa la IA, temperatura de cada uso, límites y traducción de títulos.") },
       { id: "inteligencia", label: t("Inteligencia"), icon: "bulb", about: t("Sugerencia de clasificación, base de conocimiento, vigencia de señales y analítica.") },
     ],
   },
@@ -429,6 +431,7 @@ export default function Settings() {
       {tab === "parametros_fuentes" && <SourceParamsPanel toast={toast} />}
       {tab === "reglas_horizonte" && <HorizonRulesPanel toast={toast} />}
       {tab === "inteligencia" && <IntelligencePanel toast={toast} />}
+      {tab === "ia_ajustes" && <AiTuningPanel toast={toast} />}
 
       {tab === "copia_local" && <BackupPanel />}
       {tab === "historial" && (

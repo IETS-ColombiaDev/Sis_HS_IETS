@@ -195,7 +195,7 @@ Responde SOLO con JSON con estas llaves (deja "" lo que el texto no permita sabe
 "horizon": "emergente|transicional|inminente", "phase": "fase de desarrollo", "therapeutic_area": "área terapéutica",
 "summary": "resumen claro de hasta 400 caracteres", "reasons": {{"campo": "por qué, en una frase"}}}}
 Campos pedidos: {', '.join(fields)}."""
-    text, model = ai_service.generate(prompt, system=ai_service.SYSTEM_ANALYST, temperature=0.2, max_tokens=900, timeout=60)
+    text, model = ai_service.generate(prompt, system=ai_service.SYSTEM_ANALYST, temperature=0.2, max_tokens=900, timeout=60, purpose="suggest")
     if not text or text.startswith("[Error"):
         return {}, model
     data = _parse(text)
@@ -308,7 +308,7 @@ def suggest_finding(db: Session, values: dict, *, finding_id: int | None = None,
     learned = _learned(neighbors)
     ai: dict[str, dict] = {}
     model = ""
-    ai_on = bool(use_ai and ai_service.is_enabled())
+    ai_on = bool(use_ai and ai_service.enabled_for("suggest"))
     if ai_on:
         try:
             ai, model = _ai_finding(values, neighbors, {"reglas": rules, "modelo aprendido": learned}, FINDING_FIELDS)
@@ -394,7 +394,7 @@ CAMPOS PEDIDOS:
 {wanted}
 
 Responde SOLO con JSON: {{"llave_del_campo": "texto", ...}}"""
-    text, model = ai_service.generate(prompt, system=ai_service.SYSTEM_ANALYST, temperature=0.3, max_tokens=1800, timeout=90)
+    text, model = ai_service.generate(prompt, system=ai_service.SYSTEM_ANALYST, temperature=0.3, max_tokens=1800, timeout=90, purpose="suggest")
     if not text or text.startswith("[Error"):
         return {}, model
     data = _parse(text)
@@ -431,7 +431,7 @@ def suggest_doc(db: Session, doc: EvaluationDoc, body: dict, *, fields: list[str
     data = {k: v for k, v in _doc_from_data(tech, finding).items() if k in empty}
     ai: dict[str, dict] = {}
     model = ""
-    ai_on = bool(use_ai and ai_service.is_enabled())
+    ai_on = bool(use_ai and ai_service.enabled_for("suggest"))
     if ai_on and empty:
         try:
             ai, model = _ai_doc(doc, tech, finding, body, empty, _doc_examples(db, doc, empty))

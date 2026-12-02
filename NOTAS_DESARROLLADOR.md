@@ -1988,3 +1988,60 @@ quiere un borrado sin rastro de datos personales, hay que tratar ese evento gen�
 
 - No se probó con la IA encendida en navegador (las pruebas usan respuestas simuladas o la IA apagada).
 - La postulación pública (`PublicSubmit`) no tiene el botón: quien postula no tiene sesión.
+
+## Ajustes de la IA, traducción de títulos, buscadores, seguridad y espacio (30-11-2026, versión 7.34.0)
+
+**Por qué.** La bandeja mostraba títulos en japonés (PMDA); se pidió regular la IA (temperatura y demás) y decidir
+dónde se usa, controlar la indexación en buscadores, un asistente de navegación más útil y visible, revisar seguridad
+y espacio, y formularios menos grandes.
+
+**Ajustes de la IA (`app/ai_tuning.py`).** JSON en `AppMeta` (`cfg.ai_tuning`), caché de 30 s por proceso (api y worker
+lo leen sin reiniciar). Usos: `chat`, `nav`, `suggest`, `writing`, `scan`, `analytics`, `translation`, cada uno con
+`enabled` y `temperature`; además `max_output_tokens`, `timeout_s`, `top_p` y `translation_mode`.
+- `ai_service.generate(..., purpose=...)`: si el uso está apagado devuelve `("", "")` (como sin IA); la temperatura sale
+  del uso; el tope de tokens no aplica a `scan` (tiene el suyo en Prompts de vigilancia); `top_p < 1` se envía a
+  MiniMax y Gemini. `ai_service.enabled_for(purpose)` reemplaza `is_enabled()` donde la pantalla depende de un uso.
+- API: `GET/PUT /api/config/ai-tuning`, `POST /api/config/ai-tuning/reset` (`config:manage`, evento `config:ai_tuning`).
+  `/api/status` expone `ai_features` y `translation_mode`; en la interfaz, `aiFeature(status, uso)`.
+
+**Traducción de títulos (`app/translation_service.py`, tabla `content_translations`, migración `0015`).**
+`POST /api/translate {texts, lang}` (con sesión). Traduce con la IA (uso `translation`) en lotes de 25 y guarda por
+huella SHA-256 + idioma; sin IA devuelve lo guardado y `pending`. Modo `otras_escrituras` (escritura no latina),
+`todo` (además, idioma latino distinto al de la interfaz, por palabras vacías) o `apagada`. En la interfaz,
+`useContentTranslation(texts)` devuelve `tx(texto)`; se usa en la bandeja (título y fuente) y en Señales.
+
+**Buscadores.** `public_site` guarda `search_indexing` (falso por omisión). `GET /robots.txt` bloquea todo o permite
+solo `/expedientes`, `/transparencia` y `/postular` encendidas. Toda respuesta fuera de esas rutas lleva
+`X-Robots-Tag: noindex, nofollow`.
+
+**Asistente de navegación.** `/api/chat/navigate` recibe ahora las cifras pendientes del perfil (`_pending_for`):
+bandeja, postulaciones, filtrado, avisos sin leer y ciclo abierto. Botón «Asistente» en la cabecera (evento
+`nav-assistant:open`), pulso al iniciar y etiqueta visible desde 1440 px. Sin IA, si no hay tarea que coincida,
+propone pantallas por palabras.
+
+**Seguridad.**
+- `spa_fallback` servía cualquier archivo con `%2e%2e/` (la base, `/proc/self/environ`): ahora solo dentro de `dist`.
+- En producción no se publican `/docs`, `/redoc` ni `/openapi.json`.
+- El error de Google ya no devuelve la excepción; la carga de INVIMA lee como máximo el tope + 1 byte.
+
+**Espacio.**
+- La bitácora no registra actualizaciones que solo tocan campos de mantenimiento (`audit.TELEMETRY_FIELDS`: sondeos,
+  revisión de enlaces); si vienen junto con otros cambios, se omiten del detalle.
+- `technologies.raw_payload["payload"]` guarda solo los valores simples del primer nivel (`slim_payload`) y
+  `raw_record_id`; el crudo completo vive una vez en `raw_records`.
+- `app/retention.py`: con el barrido diario se borran `scrape_logs` e `ingest_jobs` terminados de más de 180 días,
+  avisos leídos de más de 180 y corridas programadas de más de 365. La bitácora nunca se toca.
+- `.dockerignore` deja fuera `backend/tests` y los scripts de desarrollo.
+
+**Formularios.** `ui.css`: campos de 42 a 36 px, menos margen entre campos, ventanas y tarjetas más compactas, botón
+mediano de 40 a 36 px. En pantallas de 640 px o menos los campos vuelven a 42 px.
+
+**Pruebas.** `tests/test_ia_ajustes_traduccion.py` (9) y `e2e/ia_ajustes.spec.js` (3).
+
+**Pendientes (decisiones del equipo, no se cambiaron).**
+- El tope de ingresos por IP confía en el primer `X-Forwarded-For`; detrás del proxy de Render se puede falsear. El
+  bloqueo por cuenta sigue activo.
+- Una cuenta nueva de Google del dominio entra como `tomador_decisiones`, que ve los tableros reservados.
+- El portal del revisor externo entrega el cuerpo completo del expediente, incluidos campos presupuestales.
+- Los evaluadores sin `analytics:restricted` ven los campos presupuestales del expediente tras firmar su declaración.
+- Cualquier perfil con sesión puede usar el asistente de consulta (llamadas pagas) sin cupo por persona.

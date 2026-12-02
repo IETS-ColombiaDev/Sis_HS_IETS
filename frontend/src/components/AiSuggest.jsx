@@ -1,7 +1,7 @@
 import { useState } from "react";
 import api, { AI_TIMEOUT, apiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { aiEnabled } from "../ai/status";
+import { aiFeature } from "../ai/status";
 import Button from "./Button";
 import Icon from "./Icon";
 import { t, ts } from "../i18n";
@@ -22,7 +22,7 @@ const ORIGIN_TONE = { ia: "is-ia", modelo: "is-modelo", reglas: "is-reglas" };
  */
 export default function AiSuggest({ entity, entityId = null, values, fields, onApply, formatValue, disabled = false, compact = false }) {
   const { status } = useAuth();
-  const aiOn = aiEnabled(status);
+  const aiOn = aiFeature(status, "suggest");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");

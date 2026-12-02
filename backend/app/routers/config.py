@@ -737,6 +737,52 @@ def update_horizon_rules(
 
 
 # --------------------------------------------------------------------------- #
+#  Ajustes finos de la IA: dónde se usa, temperatura y límites
+# --------------------------------------------------------------------------- #
+@router.get("/ai-tuning")
+def get_ai_tuning(db: Session = Depends(get_db), user: User = Depends(require_permission(P_CONFIG_MANAGE))):
+    from .. import ai_tuning
+
+    return ai_tuning.describe(db)
+
+
+@router.put("/ai-tuning")
+def update_ai_tuning(payload: dict, db: Session = Depends(get_db), user: User = Depends(require_permission(P_CONFIG_MANAGE))):
+    """Guarda los usos encendidos, las temperaturas y los límites. Lo que no llega se conserva."""
+    from .. import ai_tuning
+
+    before = ai_tuning.load(db)
+    merged = {**before, **{k: v for k, v in (payload or {}).items() if k != "features"}}
+    merged["features"] = {name: {**before["features"].get(name, {}), **(value if isinstance(value, dict) else {})}
+                          for name, value in {**before["features"], **((payload or {}).get("features") or {})}.items()}
+    try:
+        after = ai_tuning.save(db, merged)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    changes: dict = {}
+    for name, value in after["features"].items():
+        old = before["features"].get(name, {})
+        if old.get("enabled") != value["enabled"]:
+            changes[f"{name}.encendido"] = value["enabled"]
+        if old.get("temperature") != value["temperature"]:
+            changes[f"{name}.temperatura"] = f"{old.get('temperature')} → {value['temperature']}"
+    for key in ("max_output_tokens", "timeout_s", "top_p", "translation_mode"):
+        if before.get(key) != after.get(key):
+            changes[key] = f"{before.get(key)} → {after.get(key)}"
+    _audit(db, "config:ai_tuning", "ia_ajustes", changes, user)
+    return ai_tuning.describe(db)
+
+
+@router.post("/ai-tuning/reset")
+def reset_ai_tuning(db: Session = Depends(get_db), user: User = Depends(require_permission(P_CONFIG_MANAGE))):
+    from .. import ai_tuning
+
+    ai_tuning.reset(db)
+    _audit(db, "config:ai_tuning", "ia_ajustes", {"restaurado": True}, user)
+    return ai_tuning.describe(db)
+
+
+# --------------------------------------------------------------------------- #
 #  Páginas públicas: encendido, textos, campos, logo y enlaces
 # --------------------------------------------------------------------------- #
 def _base_url(request: Request) -> str:

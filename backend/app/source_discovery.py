@@ -348,6 +348,7 @@ def _ai_list(prompt: str, *, max_tokens: int) -> list | None:
             temperature=0.3,
             max_tokens=max_tokens,
             timeout=60,
+            purpose="scan",
         )
     except Exception:  # noqa: BLE001
         return None

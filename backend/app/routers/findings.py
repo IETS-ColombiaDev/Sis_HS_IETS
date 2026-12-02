@@ -556,8 +556,8 @@ def enhance_finding_ai(
     user: User = Depends(require_permission(P_TECHNOLOGY_WRITE)),
 ):
     """Enriquece resumen y clasificacion de un hallazgo con MiniMax / Gemini."""
-    if not ai_service.is_enabled():
-        raise HTTPException(status_code=400, detail="IA no configurada. Configure el modelo de IA en Configuración.")
+    if not ai_service.enabled_for("scan"):
+        raise HTTPException(status_code=400, detail="IA no configurada o apagada para este uso. Revísela en Configuración › IA.")
     finding = db.get(Finding, finding_id)
     if not finding:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hallazgo no encontrado")

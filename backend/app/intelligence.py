@@ -697,7 +697,7 @@ def _ask_ai(db: Session, tech: Technology, text: str, cfg: dict, examples: list[
                 f"tipologia={types.get(learn['tech_type_id'], 'ninguna')} (confianza {int(learn['tech_type_confidence'] * 100)}%)",
     )
     try:
-        answer, model = ai_service.generate(prompt, system=p["classify_system"], temperature=0.1, max_tokens=400, timeout=45)
+        answer, model = ai_service.generate(prompt, system=p["classify_system"], temperature=0.1, max_tokens=400, timeout=45, purpose="scan")
     except Exception as exc:  # noqa: BLE001
         log.warning("Clasificacion con IA: %s", exc)
         return {}

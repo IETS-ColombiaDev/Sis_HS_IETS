@@ -731,9 +731,41 @@ NAV_SYSTEM = (
 )
 
 
+def _pending_for(db: Session, user: User) -> str:
+    """Lo que el perfil tiene por hacer ahora, para responder «¿qué tengo pendiente?» con cifras reales."""
+    from ..cycle_service import get_active_cycle
+    from ..models import AlertEvent, Submission, Technology
+
+    lines: list[str] = []
+    try:
+        if has_permission(user, rbac.P_STAGING_ASSIGN):
+            inbox = db.query(func.count(Technology.id)).filter(Technology.status == "capturada_no_asignada").scalar() or 0
+            lines.append(f"- Bandeja de entrada (/bandeja-entrada): {inbox} señal(es) sin clasificar.")
+            received = db.query(func.count(Submission.id)).filter(Submission.status == "recibida").scalar() or 0
+            lines.append(f"- Postulaciones (/postulaciones): {received} postulación(es) recibida(s) sin revisar.")
+        if has_permission(user, rbac.P_SCREENING_WRITE):
+            screening = db.query(func.count(Technology.id)).filter(Technology.status == "asignada_a_ciclo").scalar() or 0
+            lines.append(f"- Filtrado (/filtrado): {screening} señal(es) asignada(s) al ciclo por filtrar.")
+        if user.id:
+            unread = (
+                db.query(func.count(AlertEvent.id))
+                .filter(AlertEvent.user_id == user.id, AlertEvent.read_at.is_(None))
+                .scalar()
+                or 0
+            )
+            lines.append(f"- Avisos sin leer (/alertas): {unread}.")
+        cycle = get_active_cycle(db)
+        if cycle is not None:
+            lines.append(f"- Ciclo abierto: {cycle.code}.")
+    except Exception:  # noqa: BLE001 - sin cifras se responde con el mapa
+        log.debug("Pendientes del asistente de navegacion", exc_info=True)
+    return "\n".join(lines)
+
+
 @router.post("/navigate")
 def navigate_help(
     payload: dict,
+    db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
     ui_language: str = Header(default="es", alias="X-UI-Language"),
 ):
@@ -750,16 +782,21 @@ def navigate_help(
     history = payload.get("history") if isinstance(payload.get("history"), list) else []
     if not question:
         raise HTTPException(status_code=422, detail="Escriba una pregunta.")
-    if not ai_service.is_enabled():
+    if not ai_service.enabled_for("nav"):
         return {"answer": "", "routes": [], "ai_used": False, "model": ""}
 
     hist = "\n".join(
         f"{'Usuario' if h.get('role') == 'user' else 'Asistente'}: {str(h.get('content') or '')[:400]}"
-        for h in history[-4:]
+        for h in history[-6:]
         if isinstance(h, dict)
     )
+    pending = _pending_for(db, user)
     prompt = f"""MAPA DEL SISTEMA (rutas, botones, pasos y lo que el perfil puede hacer):
 {site_map}
+
+PENDIENTES DE HOY (cifras reales del sistema para este perfil):
+{pending or '(sin datos)'}
+Si preguntan qué hay pendiente o por dónde empezar, usa estas cifras y propone el orden de trabajo.
 
 Perfil del usuario: {rbac.effective_role(user)}. Pantalla actual: {path or '/'}.
 Conversacion previa:
@@ -773,7 +810,7 @@ Las rutas deben existir en el mapa. Si el perfil no tiene permiso, dilo y sugier
 {ai_service.language_rule(ui_language)}"""
     text, model = ai_service.generate(
         prompt, system=ai_service._localized(NAV_SYSTEM, ui_language), temperature=0.2, max_tokens=700,
-        language=ui_language,
+        language=ui_language, purpose="nav",
     )
     if not text or text.startswith("[Error"):
         return {"answer": "", "routes": [], "ai_used": False, "model": model or ""}

@@ -35,6 +35,7 @@ import {
   useTechDeepLink,
 } from "../utils/techLink";
 import { intlLocale, t, tr, ts } from "../i18n";
+import useContentTranslation from "../i18n/useContentTranslation";
 
 const PAGE_SIZE = 100;
 const RELIABILITY_LABEL = { confiable: t("Confiable"), verificar: t("Verificar"), baja: t("Baja confiabilidad") };
@@ -71,6 +72,12 @@ export default function Staging() {
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState(null);
   const [clusters, setClusters] = useState([]);
+  // Títulos en otro idioma (p. ej. japonés de PMDA) y nombres de fuente, en el idioma de la interfaz.
+  const titleTexts = useMemo(
+    () => items.flatMap((item) => [item.commercial_name || item.inn_name || "", item.source_title || ""]),
+    [items]
+  );
+  const tx = useContentTranslation(titleTexts);
   const [types, setTypes] = useState([]);
   const [sources, setSources] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -871,7 +878,8 @@ export default function Staging() {
               <tbody>
                 {items.map((item) => {
                   const ready = Boolean(item.cluster_id && item.tech_type_id);
-                  const name = item.commercial_name || item.inn_name || t("Señal #{id}", { id: item.id });
+                  const original = item.commercial_name || item.inn_name || t("Señal #{id}", { id: item.id });
+                  const name = tx(original);
                   return (
                     <tr key={item.id} className={selected.has(item.id) ? "row-selected" : ""} data-testid={`staging-row-${item.id}`}>
                       <td>
@@ -884,9 +892,14 @@ export default function Staging() {
                       </td>
                       <td style={{ maxWidth: 520 }}>
                         <ClampText className="staging-name" text={name} lines={2} expandable />
+                        {name !== original && (
+                          <span className="translated-note" title={original} data-testid="staging-translated">
+                            <Icon name="globe" size={11} /> {t("Traducido · original: {text}", { text: original.slice(0, 120) })}
+                          </span>
+                        )}
                         <ProductFacts item={item} />
                         <div className="staging-meta">
-                          {item.source_title || t("Sin fuente")} ·{" "}
+                          {item.source_title ? tx(item.source_title) : t("Sin fuente")} ·{" "}
                           {/* captured_at se guarda en UTC; con SQLite llega sin zona. */}
                           {new Date(
                             /[zZ]|[+-]\d{2}:?\d{2}$/.test(item.captured_at)
