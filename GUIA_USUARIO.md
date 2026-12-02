@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.34.0 · actualizada el 30 de noviembre de 2026 (ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
+| **Versión del sistema** | 7.34.1 · actualizada el 2 de diciembre de 2026 (asistente de navegación fuera de la cabecera; ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -1028,7 +1028,7 @@ El cruce no acepta ni rechaza: es evidencia para decidir. Si la vigilancia ya la
   - Tokens máximos por respuesta, tiempo de espera y diversidad (top-p).
   - Qué títulos se traducen: solo los de otra escritura (por omisión), todo lo que no esté en el idioma de la interfaz, o nada.
 - **Buscadores (Configuración › Páginas públicas):** apagado por omisión. Encendido, Google y Bing pueden indexar solo el buscador de expedientes, Transparencia y Postular (si están encendidas). El sistema interno y el portal del revisor nunca se indexan.
-- **Asistente de navegación:** botón «Asistente» en la cabecera, junto a «Guía» (o Ctrl+K). Responde «¿qué tengo pendiente?» con las cifras de hoy (bandeja, postulaciones, filtrado, avisos y ciclo abierto). Sin IA, si no encuentra la tarea, propone las pantallas que mencionan lo que preguntó.
+- **Asistente de navegación:** botón flotante en la esquina inferior derecha (o Ctrl+K). Responde «¿qué tengo pendiente?» con las cifras de hoy (bandeja, postulaciones, filtrado, avisos y ciclo abierto). Sin IA, si no encuentra la tarea, propone las pantallas que mencionan lo que preguntó.
 - **Formularios más compactos:** campos, botones, ventanas y tarjetas ocupan menos alto. En el celular los campos conservan su tamaño para tocarlos con el dedo.
 
 ### «Sugerir con IA» en postulaciones, fuentes, notas e informes (versión 7.33.0)
