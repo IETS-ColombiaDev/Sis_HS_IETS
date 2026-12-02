@@ -27,6 +27,7 @@ import { downloadFromApi } from "../utils/download";
 import { t, tr, ts, fmtDate, fmtDateTime } from "../i18n";
 import "./prioritization.css";
 import "./recommendations.css";
+import { aiFeature } from "../ai/status";
 
 const IMPACTS = ["", "alto", "medio", "bajo"];
 const EMPTY_NEW = { title: "", content: "", impact: "", finding_id: "" };
@@ -73,7 +74,7 @@ export default function Recommendations() {
   const navigate = useNavigate();
   const canWrite = can(PERM.REPORT_WRITE);
   const canPackage = canWrite || can(PERM.RESTRICTED_ANALYTICS);
-  const aiOn = Boolean(status?.ai_enabled ?? status?.gemini_enabled);
+  const aiOn = aiFeature(status, "writing");
   const noWrite = t("Su perfil ({perfil}) puede leer los informes pero no redactarlos (permiso report:write).", {
     perfil: ts(user?.role_label) || user?.role,
   });

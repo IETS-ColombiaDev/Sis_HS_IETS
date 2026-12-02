@@ -255,6 +255,7 @@ def _completion_body(
     messages: list[dict],
     temperature: float,
     max_tokens: int,
+    top_p: float | None = None,
 ) -> dict[str, Any]:
     body: dict[str, Any] = {
         "model": model,
@@ -263,6 +264,8 @@ def _completion_body(
         "max_tokens": max_tokens,
         "max_completion_tokens": max_tokens,
     }
+    if top_p is not None:
+        body["top_p"] = max(0.01, min(1.0, top_p))
     if model in _THINKING_OFF_MODELS:
         body["thinking"] = {"type": "disabled"}
     return body
@@ -291,6 +294,7 @@ def generate(
     images: list[dict] | None = None,
     api_key: str | None = None,
     timeout: float | None = None,
+    top_p: float | None = None,
 ) -> tuple[str, str]:
     """Genera texto. `images` es lista de {mime, data} en base64 o {url}."""
     key = (api_key or _runtime_api_key or "").strip()
@@ -326,7 +330,7 @@ def generate(
     messages.append({"role": "user", "content": user_content})
 
     try:
-        payload = _completion_body(model_name, messages, temperature, max_tokens)
+        payload = _completion_body(model_name, messages, temperature, max_tokens, top_p)
         resp = _post_completion(key, payload, timeout=float(timeout or 60.0))
         if resp.status_code in (400, 404) and auto_model and not api_key:
             # El modelo autodetectado no sirve (retirado o con otras reglas):
@@ -334,7 +338,7 @@ def generate(
             fallback = detect_model(force=True, probe=True)
             if fallback and fallback != model_name and not (images and not supports_vision(fallback)):
                 model_name = fallback
-                payload = _completion_body(model_name, messages, temperature, max_tokens)
+                payload = _completion_body(model_name, messages, temperature, max_tokens, top_p)
                 resp = _post_completion(key, payload, timeout=float(timeout or 60.0))
         if resp.status_code >= 400:
             return (f"[Error MiniMax HTTP {resp.status_code}: {resp.text[:240]}]", model_name)

@@ -12,6 +12,7 @@ import { Textarea } from "./Field";
 import { PERM } from "../constants/methodology";
 import { GLOSSARY } from "../constants/glossary";
 import { t, intlLocale } from "../i18n";
+import { aiFeature } from "../ai/status";
 
 const ENTITY_LABELS = {
   finding: t("Señal"),
@@ -34,7 +35,7 @@ export default function NotesPanel({ entityType, entityId, compact = false }) {
   const { version } = useRealtime();
   const toast = useToast();
   const canWrite = can(PERM.NOTE_WRITE);
-  const aiOn = Boolean(status?.ai_enabled ?? status?.gemini_enabled);
+  const aiOn = aiFeature(status, "writing");
 
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);

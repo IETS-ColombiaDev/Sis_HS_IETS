@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -37,6 +38,7 @@ from ..security import (
     verify_password,
 )
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 GENERIC_LOGIN_ERROR = "Correo o contraseña incorrectos."
@@ -358,10 +360,12 @@ def login_google(payload: GoogleLoginIn, db: Session = Depends(get_db)):
             settings.google_client_id,
         )
     except Exception as exc:  # noqa: BLE001
+        # La causa queda en el log; a quien llama solo se le dice que no sirvió.
+        log.info("Credencial de Google rechazada: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Credencial de Google inválida: {exc}",
-        )
+            detail="Credencial de Google inválida o vencida. Vuelva a ingresar con Google.",
+        ) from None
 
     email = info.get("email", "")
     if not info.get("email_verified", False):

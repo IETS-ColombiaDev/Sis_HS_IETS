@@ -26,6 +26,8 @@ import { PERM } from "../constants/methodology";
 import { GLOSSARY } from "../constants/glossary";
 import { downloadFromApi } from "../utils/download";
 import { t, tr, ts } from "../i18n";
+import useContentTranslation from "../i18n/useContentTranslation";
+import { aiFeature } from "../ai/status";
 
 const HORIZONS = ["emergente", "transicional", "inminente"];
 const TYPES = ["medicamento", "dispositivo", "digital", "otro"];
@@ -53,9 +55,10 @@ export default function Findings() {
   const navigate = useNavigate();
   const isEditor = can(PERM.TECHNOLOGY_WRITE);
   const canReport = can(PERM.REPORT_WRITE);
-  const aiOn = Boolean(status?.ai_enabled ?? status?.gemini_enabled);
+  const aiOn = aiFeature(status, "scan");
 
   const [findings, setFindings] = useState([]);
+  const tx = useContentTranslation(useMemo(() => findings.flatMap((f) => [f.title, f.source_title]), [findings]));
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -298,8 +301,8 @@ export default function Findings() {
       label: t("Señal tecnológica"),
       render: (f) => (
         <div>
-          <button type="button" onClick={() => setDetail(f)} style={linkBtn}>
-            {f.title}
+          <button type="button" onClick={() => setDetail(f)} style={linkBtn} title={tx(f.title) !== f.title ? t("Original: {text}", { text: f.title }) : undefined}>
+            {tx(f.title)}
           </button>
           <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
             <ScreeningScore score={f.screening_score} compact />
@@ -312,7 +315,7 @@ export default function Findings() {
     { key: "type", width: 110, label: t("Tipo"), render: (f) => <Badge tone={toneOf(f.technology_type || "otro")}>{TYPE_NAME[f.technology_type || "otro"] || f.technology_type}</Badge> },
     { key: "horizon", width: 120, label: t("Horizonte"), tip: <InfoTip text={GLOSSARY.horizonte} label={t("Qué es el horizonte")} />, render: (f) => (f.horizon ? <Badge tone={toneOf(f.horizon)}>{HORIZON_NAME[f.horizon] || f.horizon}</Badge> : "-") },
     { key: "status", width: 110, label: t("Estado"), tip: <InfoTip text={GLOSSARY.fb_estado_senal} label={t("Qué es el estado")} />, render: (f) => <Badge tone={f.status}>{STATUS_NAME[f.status] || f.status}</Badge> },
-    { key: "source", width: 160, label: t("Fuente"), render: (f) => <span style={{ fontSize: 13, color: "#64748B" }}>{f.source_title}</span> },
+    { key: "source", width: 160, label: t("Fuente"), render: (f) => <span style={{ fontSize: 13, color: "#64748B" }}>{tx(f.source_title)}</span> },
     {
       key: "actions",
       width: isEditor ? 250 : 80,

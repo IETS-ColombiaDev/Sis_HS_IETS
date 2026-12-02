@@ -361,6 +361,7 @@ def narrative(db: Session, f: dict, *, force: bool = False, language: str | None
         text, model = ai_service.generate(
             intelligence.fill(p["analytics_user"], date=f["date"], facts=_facts_for_prompt(f)),
             system=p["analytics_system"], temperature=0.2, max_tokens=700, timeout=60, language=language,
+            purpose="analytics",
         )
     except Exception as exc:  # noqa: BLE001
         log.warning("Lectura analitica con IA: %s", exc)

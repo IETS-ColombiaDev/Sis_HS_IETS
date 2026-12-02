@@ -275,3 +275,29 @@
   cursor: pointer;
   text-decoration: underline;
 }
+
+/* En pantallas anchas la etiqueta se ve siempre: el asistente se encuentra sin buscarlo. */
+@media (min-width: 1440px) {
+  .na-fab {
+    gap: 8px;
+  }
+  .na-fab .na-fab-label {
+    max-width: 160px;
+  }
+}
+/* Un pulso suave al abrir la sesión, para que se note que existe. */
+.na-fab.is-new {
+  animation: naPulse 1.6s ease-out 2;
+}
+@keyframes naPulse {
+  0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45), 0 10px 28px rgba(29, 78, 216, 0.35); }
+  100% { box-shadow: 0 0 0 16px rgba(37, 99, 235, 0), 0 10px 28px rgba(29, 78, 216, 0.35); }
+}
+.na-kbd {
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 11px;
+  font-weight: 500;
+}

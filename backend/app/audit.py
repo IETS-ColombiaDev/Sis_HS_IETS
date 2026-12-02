@@ -97,6 +97,22 @@ EXCLUDED_FIELDS = {
     "locked_until",
 }
 
+# Mantenimiento automático (sondeos de fuentes, revisión de enlaces): cambia a
+# cada rato y llenaba la bitácora. Una actualización que solo toca estos campos
+# no se registra; si viene junto con otros cambios, estos se omiten del detalle.
+# Los resúmenes de negocio (`link_check`, `link_classify`) siguen registrándose.
+TELEMETRY_FIELDS = frozenset({
+    "last_probe_at",
+    "last_probe_detail",
+    "last_scraped_at",
+    "last_ok_at",
+    "link_checked_at",
+    "link_http",
+    "link_status",
+    "link_type",
+    "query_url",
+})
+
 # Los dos contextos guardan un diccionario *mutable* y se reasignan lo menos
 # posible. La razon es la propagacion de `contextvars` en FastAPI:
 #
@@ -268,7 +284,10 @@ def _after_flush(session: Session, _flush_context) -> None:
         if not isinstance(obj, AUDITED_MODELS) or not session.is_modified(obj):
             continue
         old, new = _diff(obj)
-        if new:
+        if new and not set(new) <= TELEMETRY_FIELDS:
+            for key in TELEMETRY_FIELDS.intersection(new):
+                old.pop(key, None)
+                new.pop(key, None)
             add_row(obj, "update", old, new)
 
     for obj in session.deleted:

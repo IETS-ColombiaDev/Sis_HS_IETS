@@ -58,7 +58,8 @@ export default function NavAssistant({ onOpenGuide }) {
   const [busy, setBusy] = useState(false);
   const listRef = useRef(null);
   const inputRef = useRef(null);
-  const withAi = aiEnabled(status);
+  // La IA puede estar conectada pero apagada para este uso (Configuración › Ajustes de la IA).
+  const withAi = aiEnabled(status) && status?.ai_features?.nav !== false;
 
   useEffect(() => {
     try {
@@ -85,8 +86,14 @@ export default function NavAssistant({ onOpenGuide }) {
         setOpen(false);
       }
     };
+    // El botón «Asistente» de la cabecera lo abre sin depender de este componente.
+    const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("nav-assistant:open", onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("nav-assistant:open", onOpen);
+    };
   }, [open]);
 
   const screen = screenLabel(location.pathname) || t("el sistema");
@@ -107,6 +114,18 @@ export default function NavAssistant({ onOpenGuide }) {
   const localAnswer = (question) => {
     const found = matchHowto(question);
     if (!found.length) {
+      // Sin tarea que coincida: pantallas cuyo nombre o ayuda mencionan lo que preguntó.
+      const words = fold(question)
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length >= 4);
+      const screens = NAV.filter(
+        (n) => n.to && (!n.permission || can(n.permission)) && words.some((w) => fold(`${n.label} ${n.help || ""}`).includes(w))
+      )
+        .slice(0, 3)
+        .map((n) => n.to);
+      if (screens.length) {
+        return { role: "assistant", kind: "ai", content: t("Esto puede estar en estas pantallas:"), routes: screens };
+      }
       return {
         role: "assistant",
         kind: "none",
@@ -204,14 +223,17 @@ export default function NavAssistant({ onOpenGuide }) {
       {!open && (
         <button
           type="button"
-          className={`na-fab${RAISED.has(location.pathname) ? " is-raised" : ""}`}
+          className={`na-fab${RAISED.has(location.pathname) ? " is-raised" : ""}${messages.length === 0 ? " is-new" : ""}`}
           onClick={() => setOpen(true)}
           aria-label={t("Abrir asistente de navegación")}
           title={t("¿Cómo llego a…? (Ctrl+K)")}
           data-testid="nav-assistant-open"
         >
           <Icon name="compass" size={20} />
-          <span className="na-fab-label">{t("¿Cómo llego a…?")}</span>
+          <span className="na-fab-label">
+            {t("¿Cómo llego a…?")}
+            <kbd className="na-kbd">Ctrl K</kbd>
+          </span>
         </button>
       )}
       {open && (

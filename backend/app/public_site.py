@@ -69,6 +69,10 @@ def defaults() -> dict:
         "footer": "",
         "fiche_fields": list(FICHE_FIELDS),
         "submit_fields": {key: "opcional" for key in SUBMIT_FIELDS},
+        # Buscadores (Google, Bing): apagado por omisión. Encendido solo se
+        # indexan las páginas públicas encendidas; nunca el sistema interno ni
+        # el portal del revisor (cada enlace es personal).
+        "search_indexing": False,
     }
 
 
@@ -136,6 +140,8 @@ def normalize(data: dict | None, *, strict: bool = False) -> dict:
             fail("La ficha pública necesita al menos un campo.")
             kept = list(FICHE_FIELDS)
         out["fiche_fields"] = kept
+    if "search_indexing" in data:
+        out["search_indexing"] = bool(data["search_indexing"])
     if "submit_fields" in data and isinstance(data["submit_fields"], dict):
         for key, mode in data["submit_fields"].items():
             if key not in SUBMIT_FIELDS:
@@ -165,18 +171,20 @@ def save(db: Session, changes: dict) -> tuple[dict, dict]:
             merged["pages"][key].update(incoming)
         else:
             merged["pages"][key] = incoming
-    for key in ("footer", "fiche_fields"):
+    for key in ("footer", "fiche_fields", "search_indexing"):
         if key in changes:
             merged[key] = changes[key]
     if isinstance(changes.get("submit_fields"), dict):
         merged["submit_fields"] = {**merged["submit_fields"], **changes["submit_fields"]}
     cfg = normalize(merged, strict=True)
     settings_store.set_value(db, SITE_KEY, json.dumps(cfg, ensure_ascii=False))
+    _remember_indexing(cfg)
     return cfg, diff(current, cfg)
 
 
 def reset(db: Session) -> dict:
     settings_store.set_value(db, SITE_KEY, "")
+    _remember_indexing(defaults())
     return defaults()
 
 
@@ -190,6 +198,8 @@ def diff(before: dict, after: dict) -> dict:
         changed = [text for text in PAGE_TEXTS if a[text] != b[text]]
         if changed:
             out[f"{key}.textos"] = ", ".join(changed)
+    if before.get("search_indexing") != after.get("search_indexing"):
+        out["buscadores"] = "permitidos" if after.get("search_indexing") else "bloqueados"
     if before["footer"] != after["footer"]:
         out["pie"] = "cambiado"
     if before["fiche_fields"] != after["fiche_fields"]:
@@ -289,3 +299,55 @@ def check_submission(db: Session, data: dict) -> dict:
         elif mode == "obligatorio" and not str(clean.get(key) or "").strip():
             raise PublicSiteError(f"El campo «{label}» es obligatorio.")
     return clean
+
+
+# --------------------------------------------------------------------------- #
+#  Buscadores: robots.txt y la cabecera X-Robots-Tag
+# --------------------------------------------------------------------------- #
+INDEX_CACHE_S = 30.0
+# Página pública -> prefijo de ruta que se puede indexar.
+INDEXABLE = {"expedientes": "/expedientes", "transparencia": "/transparencia", "postular": "/postular"}
+_index_cache: tuple[float, dict] | None = None
+
+
+def _remember_indexing(cfg: dict) -> None:
+    import time
+
+    global _index_cache
+    _index_cache = (time.monotonic() + INDEX_CACHE_S, cfg)
+
+
+def _cached_config() -> dict:
+    """Configuración con caché corta: se consulta en cada respuesta para la cabecera de buscadores."""
+    import time
+
+    global _index_cache
+    if _index_cache and _index_cache[0] > time.monotonic():
+        return _index_cache[1]
+    try:
+        from .database import SessionLocal
+
+        with SessionLocal() as db:
+            cfg = load(db)
+    except Exception:  # noqa: BLE001 - sin base, lo seguro: no indexar
+        cfg = defaults()
+    _remember_indexing(cfg)
+    return cfg
+
+
+def indexable_prefixes() -> list[str]:
+    """Rutas que los buscadores pueden indexar ahora (vacía si está apagado)."""
+    cfg = _cached_config()
+    if not cfg.get("search_indexing"):
+        return []
+    return [path for key, path in INDEXABLE.items() if cfg["pages"].get(key, {}).get("enabled", True)]
+
+
+def may_index(path: str) -> bool:
+    return any(path == prefix or path.startswith(prefix + "/") for prefix in indexable_prefixes())
+
+
+def robots_txt() -> str:
+    prefixes = indexable_prefixes()
+    lines = ["User-agent: *", *(f"Allow: {prefix}" for prefix in prefixes), "Disallow: /"]
+    return "\n".join(lines) + "\n"

@@ -17,7 +17,7 @@ import re
 import threading
 import time
 
-from . import gemini_service, minimax_service
+from . import ai_tuning, gemini_service, minimax_service
 from .config import settings
 
 log = logging.getLogger(__name__)
@@ -116,6 +116,11 @@ def active_provider() -> str:
 
 def is_enabled() -> bool:
     return bool(active_provider())
+
+
+def enabled_for(purpose: str) -> bool:
+    """Hay IA y ese uso (chat, nav, suggest, writing, scan, analytics, translation) está encendido."""
+    return is_enabled() and ai_tuning.feature_enabled(purpose)
 
 
 def has_key() -> bool:
@@ -331,6 +336,7 @@ def _dispatch(
     images: list[dict] | None,
     max_tokens: int | None,
     timeout: float | None,
+    top_p: float | None = None,
 ) -> tuple[str, str]:
     if who == "minimax":
         kwargs = {
@@ -338,6 +344,8 @@ def _dispatch(
             "temperature": max(0.1, min(2.0, temperature if temperature else 0.7)),
             "images": images,
         }
+        if top_p is not None:
+            kwargs["top_p"] = top_p
         if max_tokens is not None:
             kwargs["max_tokens"] = max_tokens
         if timeout is not None:
@@ -346,12 +354,12 @@ def _dispatch(
         if text and not text.startswith("[Error"):
             return text, model
         if gemini_service.is_enabled() and not images:
-            fallback, gmodel = gemini_service._generate(prompt, system=system, temperature=temperature)
+            fallback, gmodel = gemini_service._generate(prompt, system=system, temperature=temperature, top_p=top_p, max_tokens=max_tokens)
             if fallback and not fallback.startswith("[Error"):
                 return fallback, gmodel or model
         return text, model
     if who == "gemini":
-        return gemini_service._generate(prompt, system=system, temperature=temperature)
+        return gemini_service._generate(prompt, system=system, temperature=temperature, top_p=top_p, max_tokens=max_tokens)
     return ("", "")
 
 
@@ -363,8 +371,14 @@ def generate(
     max_tokens: int | None = None,
     timeout: float | None = None,
     language: str | None = None,
+    purpose: str | None = None,
 ) -> tuple[str, str]:
     """Genera texto con el proveedor activo. Devuelve (texto, modelo).
+
+    `purpose` dice para qué se usa (chat, nav, suggest, writing, scan, analytics,
+    translation): si ese uso está apagado en Configuración se devuelve ("", "")
+    como si no hubiera IA, y la temperatura sale de los ajustes de ese uso.
+    Siempre se aplican el tope de tokens, el tiempo de espera y el top-p.
 
     Toda salida lleva la regla de idioma (español, o el de la interfaz si se
     indica `language`). Si aun asi el modelo responde con caracteres chinos,
@@ -376,8 +390,19 @@ def generate(
     who = active_provider()
     if not who:
         return ("", "")
+    if purpose and not ai_tuning.feature_enabled(purpose):
+        return ("", "")
+    tuning = ai_tuning.current()
+    if purpose:
+        temperature = ai_tuning.temperature(purpose, temperature)
+    # La vigilancia tiene su propio tope (Configuración › Vigilancia): el común no la recorta.
+    cap = int(tuning["max_output_tokens"])
+    if max_tokens and purpose != "scan":
+        max_tokens = min(max_tokens, cap)
+    timeout = timeout or float(tuning["timeout_s"])
+    top_p = float(tuning["top_p"]) if float(tuning["top_p"]) < 1.0 else None
     full_system = _with_output_rule(system, language)
-    text, model = _dispatch(who, prompt, full_system, temperature, images, max_tokens, timeout)
+    text, model = _dispatch(who, prompt, full_system, temperature, images, max_tokens, timeout, top_p)
     if not text:
         return text, model
     if text.startswith("[Error"):
@@ -388,7 +413,7 @@ def generate(
     if not has_foreign_script(text):
         return text, model
     strict = f"{prompt}\n\n{output_rule(language)} Reescribe la respuesta completa cumpliendo esa regla."
-    again, again_model = _dispatch(who, strict, full_system, temperature, images, max_tokens, timeout)
+    again, again_model = _dispatch(who, strict, full_system, temperature, images, max_tokens, timeout, top_p)
     if again and not again.startswith("[Error") and not has_foreign_script(again):
         return again, again_model or model
     best = again if again and not again.startswith("[Error") else text
@@ -423,7 +448,7 @@ Entrega una recomendacion con esta estructura en Markdown:
 
 Se concreto y evita afirmaciones no sustentadas. Termina con una linea: "IMPACTO: alto|medio|bajo".
 """
-    text, model = generate(prompt, system=SYSTEM_ANALYST, temperature=0.6)
+    text, model = generate(prompt, system=SYSTEM_ANALYST, temperature=0.6, purpose="writing")
     if not text or text.startswith("[Error"):
         text = _fallback_recommendation(finding, source)
         model = model or "fallback (sin IA)"
@@ -460,7 +485,7 @@ estado, usa solo las del contexto. (3) Si el contexto trae fuentes sugeridas y a
 diciendo por que. (4) Si el modelo analitico esta sin calibrar o el equipo acepta pocas sugerencias, sugierelo
 cuando venga al caso. (5) Termina, si aporta, con el siguiente paso concreto dentro del sistema.
 {language_rule(language)}"""
-    text, model = generate(prompt, system=_localized(SYSTEM_ANALYST, language), temperature=0.3, language=language)
+    text, model = generate(prompt, system=_localized(SYSTEM_ANALYST, language), temperature=0.3, language=language, purpose="chat")
     if not text or text.startswith("[Error"):
         text = fallback or _fallback_chat(question, context)
         model = model or "fallback (sin IA)"
@@ -477,7 +502,7 @@ Contenido actual:
 {content}
 
 Devuelve SOLO el contenido mejorado (sin repetir el titulo)."""
-    text, model = generate(prompt, system=SYSTEM_ANALYST, temperature=0.4)
+    text, model = generate(prompt, system=SYSTEM_ANALYST, temperature=0.4, purpose="writing")
     if not text or text.startswith("[Error"):
         return (content, "fallback (sin IA)")
     return (text, model)
@@ -499,7 +524,7 @@ Resumen actual: {finding.summary or 'sin resumen'}
 Tecnologia: {finding.technology or ''}
 Fuente: {source.title if source else ''} ({getattr(source, 'url', '') or ''})
 Contenido raw: {(finding.raw_content or '')[:800]}"""
-    text, model = generate(prompt, system=SYSTEM_ANALYST, temperature=0.3)
+    text, model = generate(prompt, system=SYSTEM_ANALYST, temperature=0.3, purpose="scan")
     if not text or text.startswith("[Error"):
         return ({}, model or "fallback (sin IA)")
     try:

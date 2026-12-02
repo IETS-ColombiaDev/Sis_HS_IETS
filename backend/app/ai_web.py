@@ -501,6 +501,7 @@ def extract_from_page(
             images=images or None,
             max_tokens=prompt_store.max_tokens(),
             timeout=prompt_store.ai_timeout(),
+            purpose="scan",
         )
     except Exception:  # noqa: BLE001
         return []

@@ -395,6 +395,10 @@ app = FastAPI(
     ),
     version=__version__,
     lifespan=lifespan,
+    # En producción no se publica el mapa de la API (/docs, /redoc, /openapi.json).
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
 )
 
 app.add_middleware(
@@ -480,6 +484,11 @@ def _apply_security_headers(request: Request, response) -> None:
             headers.setdefault("Content-Security-Policy", _CSP)
     if settings.is_production:
         headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    # Buscadores: nada se indexa salvo las páginas públicas que el administrador permita.
+    from . import public_site
+
+    if not public_site.may_index(path):
+        headers.setdefault("X-Robots-Tag", "noindex, nofollow")
     if path.startswith("/api/"):
         # Respuestas con datos del expediente: que ningun intermediario las guarde.
         headers.setdefault("Cache-Control", "no-store")
@@ -528,6 +537,16 @@ for r in ROUTERS:
     app.include_router(r.router)
 
 
+@app.get("/robots.txt", include_in_schema=False)
+def robots_txt():
+    """Qué pueden indexar los buscadores (Configuración › Páginas públicas)."""
+    from fastapi.responses import PlainTextResponse
+
+    from . import public_site
+
+    return PlainTextResponse(public_site.robots_txt(), headers={"Cache-Control": "public, max-age=300"})
+
+
 @app.get("/api/health")
 def health():
     return {
@@ -571,7 +590,10 @@ if FRONTEND_DIST.exists():
     def spa_fallback(full_path: str):
         if full_path.startswith("api/"):
             return JSONResponse({"detail": "Not Found"}, status_code=404)
-        candidate = FRONTEND_DIST / full_path
-        if full_path and candidate.is_file():
+        # Solo archivos dentro de dist: `%2e%2e/` llega decodificado y sin esta
+        # comprobación serviría cualquier archivo del servidor (la base, el entorno).
+        root = FRONTEND_DIST.resolve()
+        candidate = (root / full_path).resolve()
+        if full_path and candidate.is_relative_to(root) and candidate.is_file():
             return FileResponse(str(candidate))
         return FileResponse(str(FRONTEND_DIST / "index.html"))
