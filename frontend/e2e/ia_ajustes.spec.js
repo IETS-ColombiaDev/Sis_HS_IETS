@@ -1,4 +1,4 @@
-// Ajustes de la IA, buscadores (robots.txt) y el botón «Asistente» de la cabecera.
+// Ajustes de la IA, buscadores (robots.txt) y el botón flotante del asistente de navegación.
 // El servidor de pruebas corre sin modelo de IA: se prueban los ajustes y lo que no depende de él.
 import { test, expect } from "@playwright/test";
 import { loginAs, watchErrors, expectClean, settle } from "./helpers";
@@ -49,11 +49,12 @@ test("buscadores: bloqueados por omisión y el permiso se cambia en Páginas pú
   await api.put("/config/public-site", { search_indexing: false });
 });
 
-test("el botón «Asistente» de la cabecera abre el asistente de navegación", async ({ page }) => {
+test("el botón flotante abre el asistente de navegación y la cabecera no lo repite", async ({ page }) => {
   const errors = watchErrors(page);
   await loginAs(page, "superadmin", "/");
   await settle(page);
-  await page.getByTestId("header-nav-assistant").click();
+  await expect(page.getByTestId("header-nav-assistant")).toHaveCount(0);
+  await page.getByTestId("nav-assistant-open").click();
   await expect(page.getByTestId("nav-assistant")).toBeVisible();
   expectClean(errors);
 });
