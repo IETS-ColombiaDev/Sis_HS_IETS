@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
 
@@ -34,6 +35,7 @@ from ..schemas import (
     StagingBatchOut,
     StagingDiscardIn,
     StagingRestoreIn,
+    StagingSampleIn,
     StagingStats,
     TechnologyOut,
     TechnologyUpdate,
@@ -405,6 +407,86 @@ def recover_legacy(
     if affected:
         bump_state_version(db)
     return StagingBatchOut(affected=affected, rejected=rejected)
+
+
+# TEMPORAL: piloto de muestreo. Muestra estratificada de la bandeja en Excel para
+# que el equipo técnico la evalúe a ciegas.
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@router.post("/staging/sample")
+def staging_sample(
+    payload: StagingSampleIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(P_STAGING_ASSIGN)),
+):
+    """Sorteo reproducible y Excel de evaluación (instrucciones, evaluación, diseño, sugerencia oculta).
+
+    Sin IA la sugerencia (reglas y conocimiento) es rápida y el archivo sale en la
+    respuesta. Si la sugerencia llamaría a la IA, se arma en segundo plano: responde
+    202 con el estado; el avance se lee en /staging/sample/state y el archivo en
+    /staging/sample/file.
+    """
+    from .. import staging_sample as sampling
+    from ..database import SessionLocal
+
+    params = {
+        "n": payload.n,
+        "seed": payload.seed,
+        "min_per_stratum": payload.min_por_estrato,
+        "double_review": payload.doble_revision,
+        "priority_sources": sorted(set(payload.fuentes_prioritarias)),
+    }
+    background = sampling.ai_would_run(db)
+    if background and sampling.state().get("running"):
+        raise HTTPException(status_code=409, detail="Ya se está armando otra muestra; espere a que termine.")
+    drawn = sampling.draw(
+        db,
+        n=params["n"],
+        seed=params["seed"],
+        min_per_stratum=params["min_per_stratum"],
+        double_review=params["double_review"],
+        priority_sources=params["priority_sources"],
+    )
+    if not drawn["ids"]:
+        raise HTTPException(status_code=422, detail="La bandeja no tiene señales pendientes para muestrear.")
+    sampling.record(db, drawn, params, user.email)
+
+    if background:
+        job = sampling.start_background(SessionLocal, drawn, params, user.email)
+        return Response(
+            content=json.dumps({**job, "background": True}),
+            status_code=status.HTTP_202_ACCEPTED,
+            media_type="application/json",
+        )
+
+    suggested = sampling.suggestions(db, [row["tech"] for row in drawn["rows"]])
+    content = sampling.build_workbook(db, drawn, suggested, params, actor=user.email)
+    name = sampling.filename(params["seed"])
+    return Response(
+        content=content,
+        media_type=XLSX_MIME,
+        headers={"Content-Disposition": f'attachment; filename="{name}"', "X-Sample-Ids": str(len(drawn["ids"]))},
+    )
+
+
+@router.get("/staging/sample/state")
+def staging_sample_state(user: User = Depends(require_permission(P_STAGING_ASSIGN))):
+    from .. import staging_sample as sampling
+
+    return sampling.state()
+
+
+@router.get("/staging/sample/file")
+def staging_sample_file(user: User = Depends(require_permission(P_STAGING_ASSIGN))):
+    from .. import staging_sample as sampling
+
+    content, name = sampling.result()
+    if not content:
+        raise HTTPException(status_code=404, detail="La muestra todavía no está lista.")
+    return Response(
+        content=content, media_type=XLSX_MIME, headers={"Content-Disposition": f'attachment; filename="{name}"'}
+    )
 
 
 @router.post("/assign-to-cycle", response_model=AssignToCycleOut)
