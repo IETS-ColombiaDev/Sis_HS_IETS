@@ -115,7 +115,7 @@ Este bloque no aporta señales nuevas de tecnología en el sentido del módulo 0
 
 1. **PCORI es la fuente de mayor densidad metodológica de todo el catálogo.** Su base pública mantiene fichas con fecha de actualización por tecnología, cubre seis áreas que se solapan casi exactamente con los clústeres del IETS (cáncer, enfermedades cardiovasculares y cardiometabólicas, infecciosas, raras, salud mental y demencias) y opera con un horizonte de tres años, igual que el manual del IETS. Conviene tratarla como fuente de señal, no solo de consulta: una tecnología que aparece allí y no está en el ciclo del IETS es un hueco que hay que justificar.
 2. **AHRQ está discontinuada para efectos operativos.** La observación de la matriz es correcta y este catálogo la confirma: se conserva como referencia metodológica histórica y se retira del ciclo de ingesta. Dejar un conector apuntando ahí solo produce corridas vacías que ensucian el registro.
-3. **CADTH y CDA-AMC son la misma organización**, como ya anotó la matriz. Debe quedar una sola fuente con el alias de la otra, o el motor de desduplicación del módulo 2 va a proponer fusiones entre registros que en realidad vienen del mismo emisor.
+3. **CADTH y CDA-AMC son la misma organización**, como ya anotó la matriz. Debe quedar una sola fuente con el alias de la otra, o el motor de deduplicación del módulo 2 va a proponer fusiones entre registros que en realidad vienen del mismo emisor.
 4. **PubMed exige cortesía explícita**: tres peticiones por segundo sin llave, diez con llave de NCBI, y el correo institucional en cada llamada. El adaptador ya existe; falta declarar la llave y el correo en la configuración.
 5. **EuroScan e INAHTA no se resuelven con código.** El valor real está detrás de la membresía y de los convenios que la propia especificación pide en el requerimiento de interoperabilidad internacional. Rastrear sus páginas públicas da poco; el trabajo aquí es institucional.
 
@@ -157,7 +157,7 @@ La verificación no vale nada si el dato no aterriza donde el motor de priorizac
 
 | Campo de `Technology` | Fuente primaria | Fuente de respaldo | Consume |
 |---|---|---|---|
-| `commercial_name`, `inn_name` | ClinicalTrials.gov, openFDA `drug/drugsfda` | EMA (descarga), pipelines de fabricantes | Módulo 2, desduplicación |
+| `commercial_name`, `inn_name` | ClinicalTrials.gov, openFDA `drug/drugsfda` | EMA (descarga), pipelines de fabricantes | Módulo 2, deduplicación |
 | `manufacturer` | ClinicalTrials.gov (`leadSponsor`), openFDA | Health Canada (`company`) | Módulo 2 |
 | `nct_ids` | ClinicalTrials.gov, WHO ICTRP, CTIS | ScanMedicine | Módulo 2, clave fuerte de dedup |
 | `indication` | ClinicalTrials.gov (`conditionsModule`) | PubMed, PCORI | Sugerencia de clúster por CIE-10 y MeSH |

@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.34.1 · actualizada el 2 de diciembre de 2026 (asistente de navegación fuera de la cabecera; ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
+| **Versión del sistema** | 7.34.2 · actualizada el 2 de diciembre de 2026 («deduplicación» bien escrita; lo escrito en una ventana ya no salta al primer campo; asistente de navegación fuera de la cabecera; ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -853,7 +853,7 @@ Las señales/tecnologías **recién capturadas** esperan aquí **sin ciclo**. Us
    - La sugerencia **no es decisión final hasta guardar**. Lo que usted guarda es de lo que el sistema aprende.
 4. Complete o corrija:
    - Nombre comercial
-   - DCI / INN (mejora desduplicación e INVIMA)
+   - DCI / INN (mejora deduplicación e INVIMA)
    - Fabricante
    - **Datos de producto**: forma farmacéutica, concentración y vía de administración (medicamentos); marca y modelo (dispositivos). Vienen pre-llenados cuando la captura los encontró: confírmelos o corríjalos.
    - Indicación  

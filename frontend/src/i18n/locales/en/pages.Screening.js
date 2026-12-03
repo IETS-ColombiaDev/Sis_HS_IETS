@@ -212,9 +212,9 @@ export default {
   "Novedad verificada": "Novelty verified",
   "{n} cruzadas con INVIMA": "{n} cross-checked with INVIMA",
   "Filtrado y depuración": "Screening and clean-up",
-  "Módulo 2 de la especificación en {code}: desduplicación difusa, criterio de novedad con verificación regulatoria y Listado Único por clúster.":
+  "Módulo 2 de la especificación en {code}: deduplicación difusa, criterio de novedad con verificación regulatoria y Listado Único por clúster.":
     "Module 2 of the specification in {code}: fuzzy deduplication, novelty criterion with regulatory verification and Unified List by cluster.",
-  "Módulo 2 de la especificación: desduplicación difusa, criterio de novedad con verificación regulatoria y Listado Único por clúster.":
+  "Módulo 2 de la especificación: deduplicación difusa, criterio de novedad con verificación regulatoria y Listado Único por clúster.":
     "Module 2 of the specification: fuzzy deduplication, novelty criterion with regulatory verification and Unified List by cluster.",
   "Módulo 2": "Module 2",
   "Ejecutar el barrido difuso y resolver los pares propuestos: fusionar o declarar que son distintas.":

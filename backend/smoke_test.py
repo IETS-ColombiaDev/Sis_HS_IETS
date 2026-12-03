@@ -2,7 +2,7 @@
 
 Cubre la operacion heredada y las fases 0 a 6 del plan de actualizacion:
 bitacora inmutable, RBAC de cinco perfiles, ciclo operativo, staging, filtrado
-con desduplicacion e INVIMA, motor oficial %P, conectores de ingesta, portal
+con deduplicacion e INVIMA, motor oficial %P, conectores de ingesta, portal
 reactivo de postulacion, evaluacion temprana y revision por pares.
 
 Uso:
@@ -441,7 +441,7 @@ def main() -> int:
     r.check("clasificar y asignar al ciclo", classify_and_assign)
 
     # ----------------------------------------------------------------- #
-    print("\n-- Fase 3: filtrado, desduplicacion e INVIMA")
+    print("\n-- Fase 3: filtrado, deduplicacion e INVIMA")
 
     def reject_qualify_without_novelty():
         """Criterio de aceptacion: nada avanza sin verificar la novedad."""
@@ -457,7 +457,7 @@ def main() -> int:
         if result["threshold"] < 1:
             raise RuntimeError(f"umbral de similitud invalido: {result}")
 
-    r.check("barrido de desduplicacion difusa", dedup_scan)
+    r.check("barrido de deduplicacion difusa", dedup_scan)
 
     def load_invima_index():
         """Carga por archivo plano: la ruta de contingencia del plan.

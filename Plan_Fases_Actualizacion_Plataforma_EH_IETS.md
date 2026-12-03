@@ -20,7 +20,7 @@ El plan no propone reconstruir la plataforma desde cero. El sistema actual ya cu
 |---|---|---|---|
 | M0 Identificación y captura | `/vigilancia` + `/fuentes` (scraper HTML/PDF sobre 29 referentes) | Parcial | No hay conectores a APIs estructuradas, ni portal reactivo de postulación, ni staging con `raw_payload` |
 | M1 Ciclo, clústeres y tipologías | No existe | Ausente | No hay entidad Ciclo, ni los 6 clústeres, ni las 7 tipologías tecnológicas |
-| M2 Filtrado, desduplicación, normalización | Deduplicación exacta por `content_hash` | Mínima | No hay matching difuso, ni filtro de novedad, ni verificación contra INVIMA, ni listado único por clúster |
+| M2 Filtrado, deduplicación, normalización | Deduplicación exacta por `content_hash` | Mínima | No hay matching difuso, ni filtro de novedad, ni verificación contra INVIMA, ni listado único por clúster |
 | M3 Motor de priorización | `priority.py` con heurística propia 0 a 100 y umbral 70 | Parcial y no conforme | La heurística no es la matriz oficial P1 a P6; falta calificación por rol, congelación de puntajes y trazabilidad de la calificación |
 | M4 Evaluación temprana y revisión por pares | `/caracterizacion` (checklist y % de completitud) + `/diseminacion` | Parcial | No hay Mini-HTA con PICO ni impacto presupuestal, ni flujo editorial de 6 estados, ni portal de revisores externos, ni exportación a PDF institucional |
 | M5 Dashboard, alertas y reportes | `/dashboards` con Recharts | Parcial | Faltan time-to-market, mapa de calor presupuestal, embudo de conversión, ficha pública, boletín trimestral y alertas |
@@ -54,7 +54,7 @@ Notas del equipo (`/notas`), asistente IA tipo chat RAG (`/chat`) y enriquecimie
 | 0 | Fundaciones: PostgreSQL, auditoría, RBAC y DevOps | RNF transversales | L | 4 a 6 semanas |
 | 1 | Ciclos, clústeres, tipologías y staging mínimo | RF03, RF04, RF05, RF06, RF07, RF08 | L | 6 a 8 semanas |
 | 2 | Motor oficial de priorización (%P) | Matriz P1 a P6 (módulo 3, sin RF numerado en la especificación) | M | 4 a 5 semanas |
-| 3 | Filtrado, desduplicación difusa y verificación INVIMA | RF09, RF10, RF11, RF12 | L | 6 a 8 semanas |
+| 3 | Filtrado, deduplicación difusa y verificación INVIMA | RF09, RF10, RF11, RF12 | L | 6 a 8 semanas |
 | 4 | Ingesta ampliada: conectores API y portal reactivo | RF01, RF02, RF03 completo, RF04 completo | L | 6 a 8 semanas |
 | 5 | Evaluación temprana, Mini-HTA y revisión por pares | RF13, RF14, RF15, RF16 | L | 8 a 10 semanas |
 | 6 | Dashboard estratégico, ficha pública, boletines y alertas | RF17, RF18, RF19, RF20 | M | 5 a 6 semanas |
@@ -249,13 +249,13 @@ CREATE TABLE priority_score (
 - Al cerrar el ciclo, un intento de modificar un puntaje falla y queda registrado.
 - Existen pruebas unitarias que cubren las tres franjas de clasificación y los bordes (2, 3 y 4 puntos).
 
-### Fase 3. Filtrado, desduplicación difusa y verificación INVIMA
+### Fase 3. Filtrado, deduplicación difusa y verificación INVIMA
 
 **Objetivo.** Depurar el acervo del ciclo y garantizar que solo avancen tecnologías realmente nuevas para el país.
 
 **Alcance (RF09, RF10, RF11, RF12)**
 
-1. Motor de desduplicación con matching difuso sobre nombre comercial, DCI, número NCT y fabricante, usando RapidFuzz con Levenshtein, Jaro-Winkler y token sorting. Sobre 85% de similitud el sistema propone la fusión; la fusión siempre la confirma un evaluador y queda auditada.
+1. Motor de deduplicación con matching difuso sobre nombre comercial, DCI, número NCT y fabricante, usando RapidFuzz con Levenshtein, Jaro-Winkler y token sorting. Sobre 85% de similitud el sistema propone la fusión; la fusión siempre la confirma un evaluador y queda auditada.
 2. Lista de verificación del criterio de novedad con las cuatro opciones del RF10, y catalogación como `Excluida` de modificaciones menores y genéricos convencionales.
 3. Sincronización periódica del dataset de registros sanitarios de INVIMA desde datos.gov.co vía API Socrata y de las normas farmacológicas publicadas en el sitio web de INVIMA, almacenados en tablas locales indexadas con `pg_trgm` para consultas por debajo de 100 ms.
 4. Registro del concepto de la Sala Especializada del INVIMA cuando exista, incluida la carga manual del acta en PDF mientras no haya una ruta de datos estructurada.
@@ -375,7 +375,7 @@ CREATE TABLE priority_score (
 | RF06 | Taxonomía de 6 clústeres | Ausente | 1 |
 | RF07 | Clasificación por tipología tecnológica | Parcial (4 tipos, no los 7) | 1 |
 | RF08 | Asignación de señales al ciclo activo | Ausente | 1 |
-| RF09 | Desduplicación difusa | Mínima (hash exacto) | 3 |
+| RF09 | Deduplicación difusa | Mínima (hash exacto) | 3 |
 | RF10 | Criterio de novedad e innovación | Ausente | 3 |
 | RF11 | Verificación regulatoria INVIMA | Ausente | 3 |
 | RF12 | Listado Único depurado por clúster | Ausente | 3 |

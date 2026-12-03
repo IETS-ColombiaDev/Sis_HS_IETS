@@ -42,7 +42,7 @@ def _now() -> datetime:
 
 
 # --------------------------------------------------------------------------- #
-#  RF09 - Desduplicacion difusa
+#  RF09 - Deduplicacion difusa
 # --------------------------------------------------------------------------- #
 def scan_duplicates(db: Session, *, cycle_id: int | None = None, actor: str = "") -> dict:
     """Barre el acervo y deja las propuestas de fusion pendientes de revision.

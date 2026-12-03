@@ -100,7 +100,7 @@ export default function App() {
         <Route path="/ciclos" element={<Protected><Cycles /></Protected>} />
         <Route path="/senales" element={<Protected><Findings /></Protected>} />
 
-        {/* Fase 3 del plan - Filtrado, desduplicacion e INVIMA */}
+        {/* Fase 3 del plan - Filtrado, deduplicacion e INVIMA */}
         <Route path="/filtrado" element={<Protected><Screening /></Protected>} />
 
         {/* Fase 2 - Priorizacion oficial %P */}

@@ -40,7 +40,7 @@ import { t, tr, ts, intlLocale } from "../i18n";
  */
 
 const TABS = [
-  { key: "duplicados", label: t("Duplicados"), icon: "layers", hint: GLOSSARY.desduplicacion },
+  { key: "duplicados", label: t("Duplicados"), icon: "layers", hint: GLOSSARY.deduplicacion },
   { key: "novedad", label: t("Novedad y registro sanitario"), icon: "shield", hint: GLOSSARY.novedad },
   { key: "listado", label: t("Listado único"), icon: "list", hint: GLOSSARY.listado_unico },
 ];
@@ -1313,8 +1313,8 @@ export default function Screening() {
         titleHint={GLOSSARY.filtrado}
         subtitle={
           cycle
-            ? t("Módulo 2 de la especificación en {code}: desduplicación difusa, criterio de novedad con verificación regulatoria y Listado Único por clúster.", { code: cycle.code })
-            : t("Módulo 2 de la especificación: desduplicación difusa, criterio de novedad con verificación regulatoria y Listado Único por clúster.")
+            ? t("Módulo 2 de la especificación en {code}: deduplicación difusa, criterio de novedad con verificación regulatoria y Listado Único por clúster.", { code: cycle.code })
+            : t("Módulo 2 de la especificación: deduplicación difusa, criterio de novedad con verificación regulatoria y Listado Único por clúster.")
         }
       />
 

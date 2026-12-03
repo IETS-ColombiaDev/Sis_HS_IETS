@@ -1054,6 +1054,16 @@ class StagingRestoreIn(BaseModel):
     technology_ids: list[int] = Field(min_length=1)
 
 
+class StagingSampleIn(BaseModel):
+    """TEMPORAL: piloto de muestreo de la bandeja."""
+
+    n: int = Field(95, ge=10, le=300)
+    seed: int = Field(2026, ge=0, le=2**31 - 1)
+    min_por_estrato: int = Field(5, ge=0, le=300)
+    doble_revision: int = Field(20, ge=0, le=300)
+    fuentes_prioritarias: list[int] = Field(default_factory=list, max_length=200)
+
+
 class StagingBatchOut(BaseModel):
     affected: int
     rejected: list[str] = []
@@ -1166,7 +1176,7 @@ class PriorityHistoryEvent(BaseModel):
 
 
 # =========================================================================== #
-#  FASE 3 - Filtrado, desduplicacion e INVIMA
+#  FASE 3 - Filtrado, deduplicacion e INVIMA
 # =========================================================================== #
 class TechnologyBrief(BaseModel):
     """Ficha minima para comparar dos registros lado a lado."""
