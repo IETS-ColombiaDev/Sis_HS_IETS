@@ -17,6 +17,7 @@ import SignalOrigin from "../components/SignalOrigin";
 import ClassificationSuggestion from "../components/ClassificationSuggestion";
 import ManualReviewPanel from "../components/ManualReviewPanel";
 import NoiseCleanup from "../components/NoiseCleanup";
+import SampleExport from "../components/SampleExport"; // TEMPORAL: piloto de muestreo
 import useManualReview from "../scan/useManualReview";
 import { Input, Select, Textarea } from "../components/Field";
 import EmptyState from "../components/EmptyState";
@@ -511,6 +512,8 @@ export default function Staging() {
               <Icon name="note" size={16} /> {t("Postulaciones")}
             </Button>
             {can(PERM.CONFIG_MANAGE) && <NoiseCleanup toast={toast} onDone={load} />}
+            {/* TEMPORAL: piloto de muestreo */}
+            {canAssign && view === "pendientes" && <SampleExport sources={sources} toast={toast} />}
             {canAssign && view === "pendientes" && (
               <Button
                 variant="secondary"
