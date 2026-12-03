@@ -200,3 +200,47 @@ def test_background_when_ai_would_run(api, monkeypatch):
     with api.db() as db:
         log = db.query(AuditLog).filter(AuditLog.action == "staging:sample").one()
     assert [r[0] for r in wb["Evaluación"].iter_rows(min_row=2, values_only=True)] == log.new_value["ids"]
+
+
+def test_weights_by_substratum_sum_to_population(api):
+    """Con fuentes prioritarias el peso va por tipología × prioritaria: Σ pesos = N."""
+    with api.db() as db:
+        types = db.query(TechType).order_by(TechType.id).limit(2).all()
+        a, b = Source(title="A", url="https://a.org"), Source(title="B", url="https://b.org")
+        db.add_all([a, b])
+        db.flush()
+        for tt, count in zip(types, (60, 25)):
+            for i in range(count):
+                db.add(Technology(commercial_name=f"{tt.name} {i}", status="capturada_no_asignada",
+                                  tech_type_id=tt.id, source_id=a.id if i % 3 == 0 else b.id))
+        for i in range(7):
+            db.add(Technology(commercial_name=f"Sin tipo {i}", status="capturada_no_asignada", source_id=a.id))
+        db.commit()
+        for seed in (1, 2, 2026):
+            drawn = staging_sample.draw(db, n=30, seed=seed, min_per_stratum=5, double_review=0, priority_sources=[a.id])
+            assert sum(r["weight"] for r in drawn["rows"]) == pytest.approx(drawn["representatives"])
+            assert sum(d["N"] for d in drawn["design"]) == drawn["representatives"] == 92
+            # Dentro de una tipología con ambas fuentes, las prioritarias pesan menos (salen el doble).
+            subs = {(d["key"], d["priority"]): d["weight"] for d in drawn["design"] if d["n"]}
+            first = types[0].id
+            if (first, True) in subs and (first, False) in subs:
+                assert subs[(first, True)] < subs[(first, False)]
+
+
+def test_instructions_sheet_layout(api):
+    _seed_inbox(api)
+    res = _sample(api, n=20, seed=44)
+    ws = load_workbook(io.BytesIO(res.content))["Instrucciones"]
+    assert ws["A1"].value == "Prueba piloto · Señales de la Bandeja de entrada"
+    assert "A1:F1" in {str(r) for r in ws.merged_cells.ranges}
+    assert ws["A1"].fill.fgColor.rgb.endswith("082836") and ws["A1"].font.color.rgb.endswith("FFFFFF")
+    assert ws["A2"].value.startswith("Semilla 44 · 20 señales · generado el ")
+    assert ws.sheet_view.showGridLines is False
+    assert ws.page_setup.orientation == "portrait"
+    texts = [str(c.value) for row in ws.iter_rows() for c in row if c.value]
+    joined = "\n".join(texts)
+    for expected in ("¿Para qué sirve?", "Cómo evaluar", "Cómo responder", "Parcial / Nueva indicación",
+                     "1.  Por favor evalúe solo en la pestaña «Evaluación».", "Importante:"):
+        assert expected in joined
+    assert max(c.column for row in ws.iter_rows() for c in row if c.value) <= 6
+    assert all(ws.row_dimensions[r].height for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value)
