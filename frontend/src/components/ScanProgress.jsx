@@ -51,6 +51,8 @@ const VIA_TONE = {
   google_news: "warning",
   busqueda_web: "warning",
   rss_oficial: "warning",
+  registro_oficial: "warning",
+  sala_prensa: "warning",
   indice_pubmed: "warning",
   ruta_matriz: "info",
   sitio: "success",
@@ -164,6 +166,8 @@ const ROUTE_LABEL = {
   navegador: t("Sitio (cliente compatible con navegador)"),
   ruta_matriz: t("Ruta de la matriz"),
   rss_oficial: t("RSS oficial"),
+  registro_oficial: t("Registro oficial"),
+  sala_prensa: t("Sala de prensa"),
   indice_pubmed: t("Índice de PubMed"),
   google_news: "Google News",
   busqueda_web: t("Buscadores web"),
@@ -404,10 +408,10 @@ export function AccessReport({ report, onReload, live = false, updatedAt = null 
         <div className="search-health" data-testid="access-routes">
           <Icon name="globe" size={14} />{" "}
           {report.access_routes.browser_enabled
-            ? t("Rutas de acceso: sitio de la fuente → cliente compatible con navegador (encendido) → rutas de la matriz → RSS oficial → índice de la revista en PubMed → Google News.")
+            ? t("Rutas de acceso: sitio de la fuente → cliente compatible con navegador (encendido) → rutas de la matriz → registro oficial (ClinicalTrials.gov u openFDA) → RSS oficial → sala de prensa oficial → índice de la revista en PubMed → Google News → buscadores web.")
             : report.access_routes.browser_allowed && report.access_routes.browser_installed
-              ? t("Rutas de acceso: sitio de la fuente → cliente compatible con navegador (apagado; se enciende en Configuración › Parámetros de fuentes) → rutas de la matriz → RSS oficial → índice de la revista en PubMed → Google News.")
-              : t("Rutas de acceso: sitio de la fuente → cliente compatible con navegador (no disponible en este servidor) → rutas de la matriz → RSS oficial → índice de la revista en PubMed → Google News.")}
+              ? t("Rutas de acceso: sitio de la fuente → cliente compatible con navegador (apagado; se enciende en Configuración › Parámetros de fuentes) → rutas de la matriz → registro oficial (ClinicalTrials.gov u openFDA) → RSS oficial → sala de prensa oficial → índice de la revista en PubMed → Google News → buscadores web.")
+              : t("Rutas de acceso: sitio de la fuente → cliente compatible con navegador (no disponible en este servidor) → rutas de la matriz → registro oficial (ClinicalTrials.gov u openFDA) → RSS oficial → sala de prensa oficial → índice de la revista en PubMed → Google News → buscadores web.")}
         </div>
       )}
       <div className="scan-run-chips" style={{ marginTop: 10 }}>

@@ -56,6 +56,8 @@ ACCESS_VIA_LABELS = {
     "indice_pubmed": "Índice oficial de la revista en PubMed (el sitio no respondió)",
     "ruta_matriz": "URL de entrada de la matriz EH",
     "rss_oficial": "RSS oficial del sitio (la portada no respondió)",
+    "registro_oficial": "Registro oficial: ClinicalTrials.gov u openFDA (el sitio no respondió)",
+    "sala_prensa": "Sala de prensa oficial (el sitio no respondió)",
     "google_news": "RSS de Google News (el sitio no respondió)",
     "busqueda_web": "Resultados de buscadores para el dominio (el sitio no respondió)",
     "api": "API del adaptador",
@@ -292,7 +294,7 @@ OUTCOME_LABELS = {
     "en_curso": "En curso",
     "sin_ejecutar": "Sin ejecutar",
 }
-BACKUP_ROUTES = ("google_news", "rss_oficial", "indice_pubmed", "busqueda_web")
+BACKUP_ROUTES = ("google_news", "rss_oficial", "registro_oficial", "sala_prensa", "indice_pubmed", "busqueda_web")
 
 
 def access_outcome(entry: dict | None, job_status: str = "") -> str:

@@ -239,6 +239,9 @@ JOURNAL_INDEX: dict[str, str] = {
     "bmj.com": '"BMJ"[jour]',
     "jamanetwork.com": '"JAMA"[jour]',
     "cochranelibrary.com": '"Cochrane Database Syst Rev"[jour]',
+    # Canada's Drug Agency (antes CADTH) publica sus informes en NCBI Bookshelf,
+    # indexados en PubMed con su nombre anterior como editorial. Verificado 09/12/2026.
+    "cda-amc.ca": '"Canadian Agency for Drugs and Technologies in Health"[pb]',
 }
 PUBMED_SEARCH = "https://pubmed.ncbi.nlm.nih.gov/"
 EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
@@ -262,7 +265,7 @@ def journal_index_url(url: str) -> str:
 
 
 def is_journal_index(url: str) -> bool:
-    return (url or "").startswith(PUBMED_SEARCH + "?term=") and "%5Bjour%5D" in (url or "")
+    return (url or "").startswith(PUBMED_SEARCH + "?term=") and ("%5Bjour%5D" in (url or "") or "%5Bpb%5D" in (url or ""))
 
 
 def _term_of(index_url: str) -> str:
@@ -301,9 +304,10 @@ def fetch_journal_index(index_url: str, timeout: float = 25.0) -> tuple[int, str
                 return detail.status_code, "", "", b""
         soup = BeautifulSoup(detail.text, "xml")
         items = []
-        for article in soup.find_all("PubmedArticle"):
+        # Los informes de agencias (NCBI Bookshelf) llegan como PubmedBookArticle, con BookTitle.
+        for article in soup.find_all(["PubmedArticle", "PubmedBookArticle"]):
             pmid = article.find("PMID")
-            title = article.find("ArticleTitle")
+            title = article.find("ArticleTitle") or article.find("BookTitle")
             if pmid is None or title is None:
                 continue
             abstract = " ".join(node.get_text(" ", strip=True) for node in article.find_all("AbstractText"))
