@@ -29,6 +29,8 @@ Thumbs.db
 
 # Excel de la matriz de fuentes EH: se procesa a backend/app/data/matriz_fuentes_eh.json
 FUENTES DE INFORMACION PROACTIVA EH*.xlsx
+# Cruces de análisis en Excel: se comparten aparte, no van en el código
+Analisis_fuentes_sin_acceso_*.xlsx
 
 # Secretos y datos locales: nunca al repositorio
 *.db
