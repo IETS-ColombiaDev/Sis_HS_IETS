@@ -29,6 +29,8 @@ export default {
   "Sitio (cliente compatible con navegador)": "Site (browser-compatible client)",
   "Ruta de la matriz": "Matrix route",
   "RSS oficial": "Official RSS",
+  "Registro oficial": "Official registry",
+  "Sala de prensa": "Newsroom",
   "Índice de PubMed": "PubMed index",
 
   // Línea corta de búsqueda e IA
@@ -99,12 +101,12 @@ export default {
   "Se actualiza solo cada 15 segundos mientras corre la vigilancia.":
     "It refreshes by itself every 15 seconds while the surveillance is running.",
   "Actualizar": "Refresh",
-  "Rutas de acceso: sitio de la fuente → cliente compatible con navegador (encendido) → rutas de la matriz → RSS oficial → índice de la revista en PubMed → Google News.":
-    "Access routes: source site → browser-compatible client (on) → matrix routes → official RSS → the journal's index in PubMed → Google News.",
-  "Rutas de acceso: sitio de la fuente → cliente compatible con navegador (apagado; se enciende en Configuración › Parámetros de fuentes) → rutas de la matriz → RSS oficial → índice de la revista en PubMed → Google News.":
-    "Access routes: source site → browser-compatible client (off; turn it on in Settings › Source parameters) → matrix routes → official RSS → the journal's index in PubMed → Google News.",
-  "Rutas de acceso: sitio de la fuente → cliente compatible con navegador (no disponible en este servidor) → rutas de la matriz → RSS oficial → índice de la revista en PubMed → Google News.":
-    "Access routes: source site → browser-compatible client (not available on this server) → matrix routes → official RSS → the journal's index in PubMed → Google News.",
+  "Rutas de acceso: sitio de la fuente → cliente compatible con navegador (encendido) → rutas de la matriz → registro oficial (ClinicalTrials.gov u openFDA) → RSS oficial → sala de prensa oficial → índice de la revista en PubMed → Google News → buscadores web.":
+    "Access routes: source site → browser-compatible client (on) → matrix routes → official registry (ClinicalTrials.gov or openFDA) → official RSS → official newsroom → the journal's index in PubMed → Google News → web search engines.",
+  "Rutas de acceso: sitio de la fuente → cliente compatible con navegador (apagado; se enciende en Configuración › Parámetros de fuentes) → rutas de la matriz → registro oficial (ClinicalTrials.gov u openFDA) → RSS oficial → sala de prensa oficial → índice de la revista en PubMed → Google News → buscadores web.":
+    "Access routes: source site → browser-compatible client (off; turn it on in Settings › Source parameters) → matrix routes → official registry (ClinicalTrials.gov or openFDA) → official RSS → official newsroom → the journal's index in PubMed → Google News → web search engines.",
+  "Rutas de acceso: sitio de la fuente → cliente compatible con navegador (no disponible en este servidor) → rutas de la matriz → registro oficial (ClinicalTrials.gov u openFDA) → RSS oficial → sala de prensa oficial → índice de la revista en PubMed → Google News → buscadores web.":
+    "Access routes: source site → browser-compatible client (not available on this server) → matrix routes → official registry (ClinicalTrials.gov or openFDA) → official RSS → official newsroom → the journal's index in PubMed → Google News → web search engines.",
   "Ruta / HTTP": "Route / HTTP",
   "Señales": "Signals",
   "nivel {nivel}": "level {nivel}",

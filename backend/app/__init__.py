@@ -1,3 +1,3 @@
 """Sistema de Escaneo de Horizonte del IETS - backend package."""
 
-__version__ = "7.34.2"
+__version__ = "7.35.0"

@@ -306,6 +306,8 @@ export default {
   "Índice oficial de la revista en PubMed (el sitio no respondió)": "Official journal index in PubMed (the site did not respond)",
   "URL de entrada de la matriz EH": "Entry URL from the HS matrix",
   "RSS oficial del sitio (la portada no respondió)": "Official site RSS (the home page did not respond)",
+  "Registro oficial: ClinicalTrials.gov u openFDA (el sitio no respondió)": "Official registry: ClinicalTrials.gov or openFDA (the site did not respond)",
+  "Sala de prensa oficial (el sitio no respondió)": "Official newsroom (the site did not respond)",
   "RSS de Google News (el sitio no respondió)": "Google News RSS (the site did not respond)",
   "API del adaptador": "Adapter API",
   "Entró a la fuente": "Accessed the source",
