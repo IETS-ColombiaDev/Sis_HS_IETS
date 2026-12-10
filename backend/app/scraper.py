@@ -931,6 +931,23 @@ FEED_FALLBACKS: dict[str, tuple[str, ...]] = {
     "nytimes.com": ("https://rss.nytimes.com/services/xml/rss/nyt/Health.xml",),
     "england.nhs.uk": ("https://www.england.nhs.uk/aac/feed/", "https://www.england.nhs.uk/feed/"),
     "cochranelibrary.com": ("https://www.cochrane.org/news/rss.xml",),
+    # Verificados el 09/12/2026: canales WordPress abiertos aunque la seccion da 403.
+    "medicaldevice-network.com": (
+        "https://www.medicaldevice-network.com/sector/medical-devices/feed/",
+        "https://www.medicaldevice-network.com/feed/",
+    ),
+    # Sala de prensa oficial de Abbott (RSS de comunicados), verificada el 09/12/2026.
+    "abbott.com": ("https://abbott.mediaroom.com/press-releases?pagetemplate=rss",),
+    # Canal de la seccion de salud; la portada responde 406 al servidor.
+    "newscientist.com": ("https://www.newscientist.com/subject/health/feed/",),
+}
+
+# Salas de prensa oficiales que responden aunque el sitio principal bloquee al
+# robot (verificadas el 09/12/2026). Son paginas HTML: se recorren como el sitio.
+NEWSROOM_FALLBACKS: dict[str, tuple[str, ...]] = {
+    "abbvie.com": ("https://news.abbvie.com/",),
+    "jnj.com": ("https://www.jnj.com/media-center",),
+    "bd.com": ("https://news.bd.com/",),
 }
 
 # Ultimo respaldo para cualquier sitio que bloquee robots (Cloudflare, Akamai) o no
@@ -1010,14 +1027,19 @@ def search_results_feed(results: list[dict], title: str = "") -> str:
 
 
 def fallback_urls(source: Source, entry_urls: list[str] | None = None) -> list[str]:
-    """Rutas de respaldo: las de la matriz EH, el RSS oficial, el indice de la revista en PubMed y Google News."""
+    """Rutas de respaldo, en orden: las de la matriz EH, el registro oficial
+    (ClinicalTrials.gov u openFDA), el RSS oficial, la sala de prensa oficial,
+    el indice de la revista en PubMed y Google News."""
     main = _normalize_url(source.url or "")
     out = [u for u in (entry_urls or []) if _normalize_url(u) != main][:3]
     host = (urlparse(source.url or "").hostname or "").lower().removeprefix("www.")
-    for domain, feeds in FEED_FALLBACKS.items():
-        if host == domain or host.endswith("." + domain):
-            out.extend(feeds)
-    from . import access_routes
+    from . import access_routes, official_routes
+
+    out.extend(official_routes.official_urls(source.url or ""))
+    for table in (FEED_FALLBACKS, NEWSROOM_FALLBACKS):
+        for domain, feeds in table.items():
+            if host == domain or host.endswith("." + domain):
+                out.extend(feeds)
 
     journal = access_routes.journal_index_url(source.url or "")
     if journal:
@@ -1029,9 +1051,13 @@ def fallback_urls(source: Source, entry_urls: list[str] | None = None) -> list[s
 
 
 def access_route(source: Source, landing_url: str, entry_urls: list[str] | None = None) -> str:
-    """Por donde se obtuvo el contenido: sitio, ruta de la matriz, RSS oficial o Google News."""
+    """Por donde se obtuvo el contenido: sitio, ruta de la matriz, registro oficial, RSS oficial, sala de prensa o Google News."""
     if _normalize_url(landing_url or "") == _normalize_url(source.url or ""):
         return "sitio"
+    from . import official_routes
+
+    if official_routes.is_official_route(landing_url):
+        return "registro_oficial"
     if is_news_feed_url(landing_url) and not is_news_feed_url(source.url or ""):
         return "google_news"
     if is_search_index_url(landing_url):
@@ -1043,6 +1069,9 @@ def access_route(source: Source, landing_url: str, entry_urls: list[str] | None 
     for feeds in FEED_FALLBACKS.values():
         if landing_url in feeds:
             return "rss_oficial"
+    for pages in NEWSROOM_FALLBACKS.values():
+        if landing_url in pages:
+            return "sala_prensa"
     if landing_url in (entry_urls or []):
         return "ruta_matriz"
     return "sitio"
@@ -2050,6 +2079,7 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
         )
 
     browser_urls: set[str] = set()
+    from . import official_routes
 
     def download(url: str, action: str) -> tuple[int, str, str, bytes]:
         verb = "Accediendo a" if action == "descarga" else "Probando ruta de respaldo"
@@ -2060,12 +2090,18 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
         if access_routes.is_journal_index(url):
             result = access_routes.fetch_journal_index(url)
             used_browser = False
+        elif official_routes.is_official_route(url):
+            result = official_routes.fetch(url)
+            used_browser = False
         else:
             access_routes.set_via("directo")
             result = fetch_url(url)
             used_browser = access_routes.last_via() == "navegador"
         code, ctype = result[0], result[1]
-        status = "ok" if 0 < code < 400 else (f"http_{code}" if code else "sin_conexion")
+        if code == official_routes.NO_RESULTS:
+            status = "sin_resultados"
+        else:
+            status = "ok" if 0 < code < 400 else (f"http_{code}" if code else "sin_conexion")
         if used_browser and 0 < code < 400:
             browser_urls.add(url)
         steps.append(
@@ -2090,7 +2126,7 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
             if step["action"] not in ("descarga", "respaldo"):
                 continue
             route = "sitio" if step["action"] == "descarga" else access_route(source, step["url"], profile["entry_urls"])
-            label = {"sitio": "sitio", "ruta_matriz": "ruta de la matriz", "rss_oficial": "RSS oficial", "indice_pubmed": "índice de PubMed", "google_news": "Google News", "busqueda_web": "buscadores web"}.get(route, route)
+            label = {"sitio": "sitio", "ruta_matriz": "ruta de la matriz", "rss_oficial": "RSS oficial", "registro_oficial": "registro oficial", "sala_prensa": "sala de prensa", "indice_pubmed": "índice de PubMed", "google_news": "Google News", "busqueda_web": "buscadores web"}.get(route, route)
             status = step["status"].replace("http_", "HTTP ").replace("sin_conexion", "sin respuesta").replace("sin_resultados", "sin resultados").replace(
                 "omitida_sin_respuesta_reciente", "omitido (no respondió en una corrida reciente)"
             )
@@ -2111,7 +2147,7 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
             # La URL principal fallo: se prueba la ruta de la matriz EH antes de rendirse.
             for alt in fallback_urls(source, profile["entry_urls"]):
                 alt_result = download(alt, "respaldo")
-                if 0 < alt_result[0] < 400:
+                if 0 < alt_result[0] < 400 and alt_result[0] != official_routes.NO_RESULTS:
                     if status_code == 0:
                         _mark_unreachable(source.url)
                     landing_url = alt
@@ -2217,8 +2253,11 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
             # El respaldo de Google News trae todo lo publicado en el dominio
             # (empleos, resultados financieros): solo quedan los items pertinentes.
             # El indice de la revista en PubMed se lee igual: un canal con titulos y resumenes.
-            news_fallback = via in ("google_news", "indice_pubmed", "busqueda_web")
-            findings_data = extract_candidates(target, text, only_relevant=news_fallback)
+            # El registro oficial ya viene filtrado (ensayos fase II-IV, decisiones de FDA):
+            # se lee como canal, pero sin descartar items por palabras.
+            registry = via == "registro_oficial"
+            news_fallback = via in ("google_news", "indice_pubmed", "busqueda_web", "registro_oficial")
+            findings_data = extract_candidates(target, text, only_relevant=news_fallback and not registry)
             # Tabla de pipeline solo si la pagina trae filas reconocibles. Con la matriz
             # por enlace un fabricante tiene paginas de innovacion, portafolio o
             # noticias: sin filas se recorren como cualquier otra pagina.
@@ -2227,12 +2266,14 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
             if news_fallback:
                 # Los enlaces de Google News son redirecciones por JavaScript: no se
                 # rastrean. La IA lee titulos y resumenes del canal, no su XML.
-                crawl = feed_crawl(landing_url, text, only_relevant=True)
+                crawl = feed_crawl(landing_url, text, only_relevant=not registry)
                 # El sitio bloquea al robot, pero los buscadores lo tienen indexado:
                 # los fragmentos de resultados del dominio tambien entran al corpus.
                 if via == "busqueda_web":
                     # La busqueda ya se hizo para entrar: no se repite.
                     crawl["search_results"] = search_backup
+                elif registry:
+                    pass  # datos estructurados del registro: la busqueda web no les agrega nada
                 else:
                     crawl = _add_search_snippets(db, source, profile, context, crawl)
             elif not pipeline_table and not is_news_feed_url(landing_url):
@@ -2380,9 +2421,9 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
         # Si el sitio no se pudo leer y las senales vienen de un respaldo, la
         # corrida queda parcial: la fuente en si no se consulto.
         fallback_note = ""
-        if via in ("google_news", "rss_oficial", "indice_pubmed", "navegador", "busqueda_web"):
+        if via in ("google_news", "rss_oficial", "registro_oficial", "sala_prensa", "indice_pubmed", "navegador", "busqueda_web"):
             fallback_note = f" Vía {ACCESS_VIA_LABELS[via]}."
-        log.status = "ok" if findings_data and via not in ("google_news", "indice_pubmed", "busqueda_web") else "parcial"
+        log.status = "ok" if findings_data and via not in ("google_news", "indice_pubmed", "busqueda_web", "registro_oficial") else "parcial"
         visited = f" {crawl.get('pages_visited', 1)} página(s) visitadas." if crawl else ""
         elapsed = int((time.perf_counter() - started) * 1000)
         relinked_note = f" {relinked} con enlace corregido a la página exacta." if relinked else ""

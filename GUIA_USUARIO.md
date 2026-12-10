@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.34.2 · actualizada el 2 de diciembre de 2026 («deduplicación» bien escrita; lo escrito en una ventana ya no salta al primer campo; asistente de navegación fuera de la cabecera; ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
+| **Versión del sistema** | 7.35.0 · actualizada el 9 de diciembre de 2026 (las fuentes que bloquean la lectura automática se leen desde su registro oficial: ClinicalTrials.gov, openFDA, PubMed, su RSS o su sala de prensa; «deduplicación» bien escrita; lo escrito en una ventana ya no salta al primer campo; asistente de navegación fuera de la cabecera; ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -743,7 +743,14 @@ Desde Vigilancia o desde Fuentes › **Ingerir**:
 ### 9.5 Qué ocurre “por detrás” en cada fuente (para interpretar logs)
 
 1. Descarga de la URL principal.  
-2. Si falla → prueba URLs de entrada (**respaldo**).  
+2. Si falla → prueba las rutas de **respaldo**, en este orden, hasta que una responda:
+   - las URLs de entrada de la matriz;
+   - el **registro oficial** de la fuente, cuando lo tiene: el pipeline de AbbVie, Bayer, Lilly, Janssen (J&J) y Abbott sale de sus ensayos fase II–IV en ClinicalTrials.gov; BD, de sus autorizaciones 510(k) en openFDA; el buscador PMA de la FDA, de las aprobaciones PMA en openFDA; ANZCTR y CTRI, de los ensayos con sede en Australia/Nueva Zelanda e India en ClinicalTrials.gov (es una aproximación: no son los mismos registros);
+   - el **RSS oficial** (JAMA, NYT, Cochrane, Medical Device Network, New Scientist, la sala de prensa de Abbott);
+   - la **sala de prensa oficial** (AbbVie, J&J, BD);
+   - el **índice en PubMed** (NEJM, Lancet, BMJ, JAMA, Cochrane y los informes de CDA-AMC);
+   - Google Noticias del dominio y, al final, los **buscadores web**.  
+   Si un registro responde sin nada reciente, pasa a la ruta siguiente. El informe de acceso dice por cuál entró.  
 3. Si el flujo lo permite → **búsqueda web** en el dominio.  
 4. Recorrido: principal → entradas → resultados de búsqueda → fichas internas guiadas por la ruta.  
 5. De cada página lee el cuerpo y, además, lo que la página trae **plegado u oculto**: acordeones, pestañas, bloques «ver más» y **tablas**. No toma menús, pies de página ni avisos de cookies.  

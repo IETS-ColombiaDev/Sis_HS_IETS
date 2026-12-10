@@ -2053,3 +2053,37 @@ mediano de 40 a 36 px. En pantallas de 640 px o menos los campos vuelven a 42 px
 - `Modal.jsx`: el foco automático al primer campo (30 ms después de abrir) ya no se aplica si el foco ya está
   dentro del modal. Antes, quien entraba rápido a otro campo escribía en el primero; era la falla intermitente
   de `boletines_robustos.spec.js` (el mensaje del líder quedaba pegado al título) que dejaba en rojo el E2E de CI.
+
+## 7.35.0: rutas oficiales para las fuentes que bloquean al servidor
+
+Origen: análisis de acceso a fuentes del 09/12/2026. En producción, 18–20 fuentes quedaban en «No pudo
+entrar»: el sitio responde 403/406 o no contesta a un centro de datos, y Google Noticias responde 503/429 a Render.
+
+- `app/official_routes.py` (nuevo): rutas por dominio a registros públicos hechos para consulta automática, con una
+  dirección legible (búsqueda de clinicaltrials.gov o consulta de openFDA) que se descarga por la API y se convierte
+  en RSS, igual que el índice de PubMed.
+  - ClinicalTrials.gov por patrocinador principal (fase II–IV, actualizados en 180 días): AbbVie, Bayer, Eli Lilly,
+    Janssen (investor.jnj.com y jnj.com), Abbott (medicines.abbott.com), BD.
+  - ClinicalTrials.gov por sede del ensayo: ANZCTR → Australia/Nueva Zelanda, CTRI → India (aproximación).
+  - openFDA: 510(k) de Becton Dickinson (365 días) y PMA recientes para el buscador `cfPMA/pma.cfm`.
+  - El título de cada ítem nombra la intervención o el dispositivo, no el protocolo; el enlace es la ficha exacta
+    (`clinicaltrials.gov/study/NCT…`, ficha PMA/510(k) de accessdata).
+  - Una ruta sin resultados devuelve 204 y el rastreador pasa a la siguiente (Abbott y BD no tienen ensayos
+    recientes como patrocinador).
+- `scraper.py`: orden de respaldo = matriz → registro oficial → RSS oficial → sala de prensa → índice PubMed →
+  Google News → buscadores. Rutas nuevas `registro_oficial` (se lee como canal sin filtro de palabras, sin búsqueda
+  web, estado «parcial») y `sala_prensa` (HTML, se recorre como el sitio).
+- RSS oficiales nuevos (verificados el 09/12): Medical Device Network (sección y general), sala de prensa de Abbott.
+  New Scientist (sección salud) se agregó sin verificar: el verificador no pudo leer el dominio.
+- Salas de prensa nuevas (verificadas el 09/12): news.abbvie.com, jnj.com/media-center, news.bd.com.
+- `access_routes.py`: CDA-AMC se lee de PubMed (`"Canadian Agency for Drugs and Technologies in Health"[pb]`). Sus
+  informes son libros de NCBI Bookshelf: el lector ahora acepta `PubmedBookArticle` (antes solo leía 3 de 40).
+- Interfaz: etiquetas «Registro oficial» y «Sala de prensa» en el avance y el informe de acceso, con traducción.
+- Pruebas: `tests/test_official_routes.py` (16). Suite completa del backend aprobada. Consultas reales a
+  ClinicalTrials.gov, openFDA y PubMed verificadas desde desarrollo el 09/12 (AbbVie 40, Bayer 39, Lilly 40,
+  Janssen 40, BD 510(k) 12, ANZ 40, India 40, PMA 40, CDA-AMC 40).
+
+**Quedan sin ruta alterna** (dependen de los buscadores web o del cliente compatible con navegador): CDSCO, TGA (2),
+Doc Guide y Reuters Salud. Reuters Salud es un servicio por suscripción descontinuado: corregir en la matriz, igual
+que «Medical Data» (apunta a New Scientist).
+
