@@ -55,6 +55,11 @@ BROWSER_HEADERS = {
     "Accept-Language": "es-CO,es;q=0.9,en;q=0.8",
     "Cache-Control": "no-cache",
 }
+# Sitios que dejan colgada la peticion cuando el User-Agent dice "Chrome" pero el
+# saludo TLS no es de Chrome (cortafuegos de canada.ca). Con un User-Agent honesto
+# responden de inmediato: se usa ese desde el primer intento, sin esperar el tiempo.
+HONEST_UA = "iets-horizon-scanning/1.0"
+HONEST_UA_HOSTS = ("canada.ca",)
 MAX_BODY_BYTES = 8_000_000
 MAX_HTML_CHARS = 1_500_000
 RETRYABLE_STATUS = {408, 425, 429, 500, 502, 503, 504}
@@ -348,6 +353,14 @@ def _fetch_url(url: str, timeout: float | None = None, retries: int | None = Non
     return result
 
 
+def request_headers(url: str) -> dict:
+    """Cabeceras de la descarga: las de navegador, o con User-Agent honesto si el sitio lo exige."""
+    host = (urlparse(url or "").hostname or "").lower()
+    if any(host == h or host.endswith("." + h) for h in HONEST_UA_HOSTS):
+        return {**BROWSER_HEADERS, "User-Agent": HONEST_UA}
+    return BROWSER_HEADERS
+
+
 def _fetch_plain(url: str, timeout: float | None = None, retries: int | None = None) -> tuple[int, str, str, bytes]:
     """Descarga con reintentos. Nunca lanza: si falla, status 0 y cuerpo vacio.
 
@@ -367,7 +380,7 @@ def _fetch_plain(url: str, timeout: float | None = None, retries: int | None = N
             cfg = httpx.Timeout(timeout, connect=min(10.0, timeout), read=timeout, write=min(15.0, timeout))
             from .ingest.base import tls_get
 
-            resp = tls_get(url, timeout=cfg, headers=BROWSER_HEADERS)
+            resp = tls_get(url, timeout=cfg, headers=request_headers(url))
             raw = resp.content or b""
             if len(raw) > MAX_BODY_BYTES:
                 raw = raw[:MAX_BODY_BYTES]
