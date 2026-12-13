@@ -81,6 +81,8 @@ SOURCE_COLUMNS = [
     Column("Qué consultar", 40, wrap=True),
     Column("Restricciones de uso", 40, wrap=True),
     Column("Flujo de escaneo", 26, wrap=True),
+    Column("Respaldo", 14),
+    Column("Nota de suscripción", 40, wrap=True),
 ]
 
 
@@ -114,6 +116,8 @@ def _source_row(source: Source, findings: int) -> list:
         source.consult_info or "",
         source.usage_restrictions or "",
         ", ".join(v for k, v in FLOW_LABELS.items() if profile.get(k)),
+        manual_review.SUBSCRIPTION_TAG if manual_review.in_backup(source) else "",
+        (source.usage_restrictions or "") if manual_review.in_backup(source) else "",
     ]
 
 
@@ -160,9 +164,25 @@ def build_catalog_xlsx(db: Session) -> tuple[bytes, str]:
                 item["usage_restrictions"],
             ]
             for item in pending["items"]
+        ]
+        + [
+            [
+                item["title"],
+                item["url"],
+                "En respaldo (suscripción)",
+                None,
+                item["last_review"]["at"] if item.get("last_review") else None,
+                (item.get("last_review") or {}).get("by", ""),
+                manual_review.OUTCOME_LABELS.get((item.get("last_review") or {}).get("outcome", ""), ""),
+                (item.get("last_review") or {}).get("note", ""),
+                "",
+                item["note"],
+            ]
+            for item in pending["backup"]
         ],
         note=(
-            f"{pending['due']} de {pending['total']} fuentes de consulta manual están por validar. "
+            f"{pending['due']} de {pending['total']} fuentes de consulta manual están por validar; "
+            f"{pending['in_backup']} en respaldo por requerir suscripción. "
             "Se validan en la Bandeja de entrada › Fuentes de consulta manual."
         ),
     )
@@ -181,6 +201,7 @@ def build_catalog_xlsx(db: Session) -> tuple[bytes, str]:
     block("Adaptador", Counter(s.connector or "" for s in active))
     block("Estado de la sonda", Counter((s.health_status or "").lower() for s in active), HEALTH_LABELS)
     block("Vigilancia automática", Counter("Sí" if s.scrape_enabled else "No" for s in active))
+    block("Requieren suscripción (respaldo)", Counter("Sí" if manual_review.in_backup(s) else "No" for s in active))
     resumen = Sheet("Resumen", [Column("Concepto", 46), Column("Fuentes", 12, kind="number")], summary_rows)
 
     retiradas = Sheet(

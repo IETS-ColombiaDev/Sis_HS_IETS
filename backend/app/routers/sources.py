@@ -23,6 +23,9 @@ from ..schemas import (
     ManualReviewOverview,
     ManualReviewResult,
     MatrixApplyIn,
+    SubscriptionApplyIn,
+    SubscriptionApplyResult,
+    SubscriptionCandidate,
     SourceCreate,
     SourceOut,
     SourceQuickCreate,
@@ -174,7 +177,10 @@ def list_sources(
     q: str | None = Query(None),
     source_level: str | None = Query(None),
     tech_type: str | None = Query(None),
+    subscription: bool | None = Query(None, description="Solo las que requieren suscripcion (respaldo)"),
 ):
+    from .. import manual_review
+
     query = db.query(Source)
     if category:
         query = query.filter(Source.category == category)
@@ -189,6 +195,8 @@ def list_sources(
     if tech_type:
         code = tech_type.strip().upper()
         sources = [s for s in sources if code in [str(t).upper() for t in (s.tech_types or [])]]
+    if subscription is not None:
+        sources = [s for s in sources if manual_review.in_backup(s) == subscription]
     return [_to_out(db, s) for s in sources]
 
 
@@ -389,6 +397,48 @@ def manual_review_overview(
     return manual_review.overview(db)
 
 
+@router.get("/manual-review/subscription-candidates", response_model=list[SubscriptionCandidate])
+def manual_review_subscription_candidates(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(P_STAGING_ASSIGN)),
+):
+    """Vista previa: fuentes E validadas antes con una nota que menciona la suscripcion."""
+    from .. import manual_review
+
+    return manual_review.detect_subscription(db)
+
+
+@router.post("/manual-review/subscription-candidates/apply", response_model=SubscriptionApplyResult)
+def manual_review_subscription_apply(
+    payload: SubscriptionApplyIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(P_STAGING_ASSIGN)),
+):
+    """Pasa a respaldo (suscripcion) las fuentes confirmadas de la vista previa."""
+    from .. import manual_review
+
+    return manual_review.apply_subscription(db, payload.source_ids, actor=user.email)
+
+
+@router.post("/{source_id}/manual-review/reactivate", response_model=ManualReviewOverview)
+def manual_review_reactivate(
+    source_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission(P_STAGING_ASSIGN)),
+):
+    """Saca la fuente del respaldo por suscripcion y la deja pendiente de validar."""
+    from .. import manual_review
+
+    source = db.get(Source, source_id)
+    if source is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fuente no encontrada")
+    try:
+        manual_review.reactivate(db, source, actor=user.email)
+    except manual_review.ManualReviewError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return manual_review.overview(db)
+
+
 @router.post("/{source_id}/manual-review", response_model=ManualReviewResult)
 def manual_review_record(
     source_id: int,
@@ -427,6 +477,8 @@ def export_sources(
     user: User = Depends(get_current_user),
 ):
     """Exporta el listado maestro de fuentes en CSV (con BOM y ';' para Excel en es-CO)."""
+    from .. import manual_review
+
     sources = db.query(Source).order_by(Source.category, Source.title).all()
     buf = io.StringIO()
     writer = csv.writer(buf, delimiter=";", lineterminator="\r\n")
@@ -434,7 +486,7 @@ def export_sources(
         "codigo", "titulo", "url", "bloque", "nivel_acceso", "nivel_fuente",
         "tipos_tecnologia", "conector", "frecuencia", "salud", "vigilada", "hallazgos", "pais",
         "verificacion", "retirada", "ref_matriz", "urls_entrada", "ruta_acceso", "que_consultar",
-        "restricciones", "flujo",
+        "restricciones", "flujo", "etiqueta_respaldo", "nota_suscripcion",
     ])
     flow_labels = {"crawl": "recorrido", "follow_links": "enlaces", "ocr": "ocr", "ai": "ia", "web_search": "busqueda"}
     for s in sources:
@@ -462,6 +514,8 @@ def export_sources(
             s.consult_info or "",
             s.usage_restrictions or "",
             ", ".join(v for k, v in flow_labels.items() if profile.get(k)),
+            manual_review.SUBSCRIPTION_TAG if manual_review.in_backup(s) else "",
+            (s.usage_restrictions or "") if manual_review.in_backup(s) else "",
         ])
     return StreamingResponse(
         iter([CSV_BOM + buf.getvalue()]),

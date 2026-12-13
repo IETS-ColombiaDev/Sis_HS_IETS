@@ -287,6 +287,10 @@ export default {
   "Si no se pudo consultar, escriba el motivo en la nota.": "If it could not be consulted, write the reason in the note.",
   "Indique cuántas señales registró, o elija «Consultada, sin novedades».":
     "Enter how many signals you recorded, or choose “Consulted, nothing new”.",
+  "Requiere suscripción · respaldo para fase 2": "Requires a subscription · on hold for phase 2",
+  "Si requiere suscripción, escriba en la nota cuál y por qué (mínimo 5 caracteres).":
+    "If it requires a subscription, write which one and why in the note (at least 5 characters).",
+  "La fuente no está en respaldo por suscripción.": "The source is not on hold for a subscription.",
 
   // ---------------------------------------------------------------- corroboration.py
   "Postulación (canal reactivo)": "Submission (reactive channel)",
