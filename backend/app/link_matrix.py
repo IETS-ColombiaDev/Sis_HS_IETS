@@ -99,7 +99,18 @@ API_RULES: tuple[tuple[str, str], ...] = (
     ("horizonscandb.pcori.org", "FP-HT-01"),
     ("ema.europa.eu/en/medicines/download-medicine-data", "FP-RG-04"),
     ("accessdata.fda.gov/scripts/cder/daf", "FP-RG-01"),
-    ("canada.ca/en/health-canada/services/drug-health-product-review-approval/submissions-under-review", "FP-RG-07"),
+    # Las paginas Submissions Under Review de canada.ca NO van aqui: el adaptador
+    # FP-RG-07 lee la DPD (productos ya autorizados), no las solicitudes en revision.
+    # Se leen como pagina: la tabla de solicitudes viene en el HTML.
+)
+# Paginas informativas de un registro que ya se consulta por su API: quedan como
+# referencia de la fila que tiene la API (sus URL y nombre), sin ingesta propia,
+# aunque la matriz las marque como consulta activa. Patron -> patron de la fila con API.
+ALIAS_RULES: tuple[tuple[str, str], ...] = (
+    (
+        "pcori.org/implementation-evidence/emerging-topics-reports-and-horizon-scans/pcori-health-care-horizon-scanning-system",
+        "horizonscandb.pcori.org",
+    ),
 )
 INHERITED_API_FIELDS = (
     "connector", "connector_config", "access_level", "rate_limit_rpm", "requires_api_key", "terms_url", "provides_fields",
@@ -479,7 +490,35 @@ def build_sources(parsed: dict) -> list[dict]:
             [f"{ORIGIN_LABELS[row['link_origin']]}, N° original {row['original_number'] or 'sin número'} de {row['name']}."] + reasons
         )[:2000]
         out.append(fields)
+    _fold_aliases(out)
     return out
+
+
+def _fold_aliases(out: list[dict]) -> None:
+    """La pagina informativa queda como referencia de la fila con API: una sola ingesta."""
+    for alias_prefix, owner_prefix in ALIAS_RULES:
+        owner = next(
+            (f for f in out if f["scrape_enabled"] and any(_url_key(u).startswith(owner_prefix) for u in [f["url"], *f["reference_urls"]])),
+            None,
+        )
+        if owner is None:
+            continue
+        for fields in out:
+            if fields is owner or not any(_url_key(u).startswith(alias_prefix) for u in [fields["url"], *fields["reference_urls"]]):
+                continue
+            fields["scrape_enabled"] = False
+            fields["entry_urls"] = []
+            fields["reference_urls"] = list(dict.fromkeys([*fields["reference_urls"], fields["url"]]))
+            fields["scan_profile"] = {**fields["scan_profile"], "web_search": False, "search_domain": ""}
+            fields["catalog_note"] = (
+                f"{fields['catalog_note']} Página informativa del registro: sus señales entran por "
+                f"{owner['catalog_code']} ({owner['connector']}), sin ingesta aparte."
+            )[:2000]
+            owner["reference_urls"] = list(dict.fromkeys([*owner["reference_urls"], fields["url"]]))
+            owner["aliases"] = list(dict.fromkeys([*(owner.get("aliases") or []), *(fields.get("aliases") or [])]))
+            owner["catalog_note"] = (
+                f"{owner['catalog_note']} También cubre la página informativa {fields['catalog_code']}."
+            )[:2000]
 
 
 # --------------------------------------------------------------------------- #

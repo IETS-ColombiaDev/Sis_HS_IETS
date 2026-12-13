@@ -65,7 +65,7 @@ def test_tech_type_variants_are_normalized(parsed):
 @pytest.mark.parametrize(
     "code,connector",
     [("EH-102", "clinicaltrials"), ("EH-101", "pubmed"), ("EH-107", "ctis"),
-     ("EH-099", "pcori_hs"), ("EH-061", "ema"), ("EH-056", "fda"), ("EH-065", "health_canada")],
+     ("EH-099", "pcori_hs"), ("EH-061", "ema"), ("EH-056", "fda")],
 )
 def test_registries_with_official_api_inherit_the_adapter(built, code, connector):
     src = built[code]
