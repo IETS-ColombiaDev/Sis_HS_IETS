@@ -126,6 +126,12 @@ function ingestBlocker(s) {
   return "";
 }
 
+/** Fuente E en respaldo: la etiqueta «suscripcion» la pone la validación manual. */
+const needsSubscription = (s) =>
+  String(s.tags || "")
+    .split(",")
+    .some((tag) => tag.trim().toLowerCase() === "suscripcion");
+
 export default function Sources() {
   const { can, user } = useAuth();
   const { version } = useRealtime();
@@ -149,6 +155,7 @@ export default function Sources() {
   const [healthFilter, setHealthFilter] = useState("");
   const [tierFilter, setTierFilter] = useState("");
   const [techFilter, setTechFilter] = useState("");
+  const [subFilter, setSubFilter] = useState(false);
   const [meta, setMeta] = useState({ options: FALLBACK_OPTIONS, web_search: { enabled: true } });
   const [webSearch, setWebSearch] = useState(null);
   const [searchingWeb, setSearchingWeb] = useState(false);
@@ -233,16 +240,17 @@ export default function Sources() {
       const okHealth = !healthFilter || (s.health_status || "sin_sonda") === healthFilter;
       const okTier = !tierFilter || (s.source_level || "por_definir") === tierFilter;
       const okTech = !techFilter || (s.tech_types || []).includes(techFilter);
+      const okSub = !subFilter || needsSubscription(s);
       const okSearch =
         !q ||
         [s.title, s.url, s.catalog_code, s.connector, s.description, s.access_path, s.consult_info, ...(s.aliases || [])]
           .join(" ")
           .toLowerCase()
           .includes(q);
-      return okBlock && okLevel && okHealth && okTier && okTech && okSearch;
+      return okBlock && okLevel && okHealth && okTier && okTech && okSub && okSearch;
     }).sort((a, b) => (a.title || "").localeCompare(b.title || ""));
-  }, [sources, active, showRetired, search, blockFilter, levelFilter, healthFilter, tierFilter, techFilter]);
-  const anyFilter = search || blockFilter || levelFilter || healthFilter || tierFilter || techFilter;
+  }, [sources, active, showRetired, search, blockFilter, levelFilter, healthFilter, tierFilter, techFilter, subFilter]);
+  const anyFilter = search || blockFilter || levelFilter || healthFilter || tierFilter || techFilter || subFilter;
   const clearFilters = () => {
     setSearch("");
     setBlockFilter("");
@@ -250,6 +258,7 @@ export default function Sources() {
     setHealthFilter("");
     setTierFilter("");
     setTechFilter("");
+    setSubFilter(false);
   };
 
   const grouped = useMemo(() => {
@@ -909,6 +918,10 @@ export default function Sources() {
                 <input type="checkbox" checked={showRetired} onChange={(e) => setShowRetired(e.target.checked)} />
                 <TermLabel tip={GLOSSARY.fb_retirada}>{t("Incluir retiradas")}</TermLabel>
               </label>
+              <label className="catalog-check" title={t("Fuentes E en respaldo para una fase futura: requieren una suscripción que hoy no se tiene.")}>
+                <input type="checkbox" checked={subFilter} onChange={(e) => setSubFilter(e.target.checked)} data-testid="sources-filter-subscription" />
+                {t("Requieren suscripción")}
+              </label>
               <div style={{ display: "flex", gap: 4, background: "#F1F5F9", padding: 4, borderRadius: 8 }}>
                 <button type="button" onClick={() => setViewMode("registry")} className={`view-toggle${viewMode === "registry" ? " active" : ""}`}>{t("Tarjetas")}</button>
                 <button type="button" onClick={() => setViewMode("table")} className={`view-toggle${viewMode === "table" ? " active" : ""}`}>{t("Tabla")}</button>
@@ -955,6 +968,7 @@ export default function Sources() {
                           {s.is_contrast && <span title={GLOSSARY.fb_contraste}><Badge tone="info">{t("Contraste")}</Badge></span>}
                           {s.retired && <span title={GLOSSARY.fb_retirada}><Badge tone="viewer">{t("Retirada")}</Badge></span>}
                           {!s.retired && !s.scrape_enabled && <span title={GLOSSARY.fb_ingesta}><Badge tone="viewer">{t("Ingesta apagada")}</Badge></span>}
+                          {needsSubscription(s) && <span title={s.usage_restrictions || ""}><Badge tone="parcial">{t("Requiere suscripción")}</Badge></span>}
                         </div>
                         <h4>{s.title}</h4>
                         {s.url && (

@@ -1460,16 +1460,29 @@ class ManualReviewItem(BaseModel):
     last_review: ManualReviewEntry | None = None
 
 
+class ManualReviewBackupItem(BaseModel):
+    """Fuente E en respaldo por requerir suscripcion (no cuenta como pendiente)."""
+
+    id: int
+    title: str
+    url: str = ""
+    catalog_code: str = ""
+    note: str = ""
+    last_review: ManualReviewEntry | None = None
+
+
 class ManualReviewOverview(BaseModel):
     total: int
     due: int
     up_to_date: int
     items: list[ManualReviewItem]
+    in_backup: int = 0
+    backup: list[ManualReviewBackupItem] = []
     outcomes: dict[str, str] = {}
 
 
 class ManualReviewIn(BaseModel):
-    outcome: str = Field(pattern="^(con_senales|sin_novedades|no_accesible)$")
+    outcome: str = Field(pattern="^(con_senales|sin_novedades|no_accesible|requiere_suscripcion)$")
     note: str = Field("", max_length=1000)
     signals: int = Field(0, ge=0, le=500)
 
@@ -1479,6 +1492,28 @@ class ManualReviewResult(BaseModel):
     outcome: str
     outcome_label: str
     next_review_due: datetime | None = None
+
+
+class SubscriptionCandidate(BaseModel):
+    """Validacion anterior cuya nota menciona la suscripcion (vista previa antes de pasar a respaldo)."""
+
+    id: int
+    title: str
+    audit_id: int
+    at: datetime | None = None
+    by: str = ""
+    outcome: str = ""
+    outcome_label: str = ""
+    note: str = ""
+
+
+class SubscriptionApplyIn(BaseModel):
+    source_ids: list[int] = Field(min_length=1, max_length=500)
+
+
+class SubscriptionApplyResult(BaseModel):
+    applied: list[int] = []
+    skipped: list[int] = []
 
 
 class SourceProbeOut(BaseModel):

@@ -13,6 +13,7 @@ const OUTCOMES = [
   { value: "sin_novedades", label: t("Consultada, sin novedades") },
   { value: "con_senales", label: t("Consultada, con señales registradas") },
   { value: "no_accesible", label: t("No se pudo consultar") },
+  { value: "requiere_suscripcion", label: t("Requiere suscripción · respaldo para fase 2") },
 ];
 const TYPES = [
   { value: "medicamento", label: t("Medicamento") },
@@ -62,7 +63,11 @@ function ManualSource({ item, onDone, toast }) {
     setBusy("validate");
     try {
       await api.post(`/sources/${item.id}/manual-review`, { outcome, note, signals: outcome === "con_senales" ? Math.max(registered, 1) : 0 });
-      toast?.success(t("«{title}» quedó validada.", { title: item.title }));
+      toast?.success(
+        outcome === "requiere_suscripcion"
+          ? t("«{title}» quedó en respaldo (suscripción).", { title: item.title })
+          : t("«{title}» quedó validada.", { title: item.title })
+      );
       setRegistered(0);
       setNote("");
       onDone?.();
@@ -167,7 +172,13 @@ function ManualSource({ item, onDone, toast }) {
               ))}
             </Select>
             <Textarea
-              label={outcome === "no_accesible" ? t("Motivo (obligatorio)") : t("Nota (opcional)")}
+              label={
+                outcome === "no_accesible"
+                  ? t("Motivo (obligatorio)")
+                  : outcome === "requiere_suscripcion"
+                    ? t("Nota: qué suscripción y por qué (obligatoria)")
+                    : t("Nota (opcional)")
+              }
               rows={2}
               maxLength={1000}
               value={note}
@@ -182,6 +193,123 @@ function ManualSource({ item, onDone, toast }) {
         </div>
       )}
     </article>
+  );
+}
+
+/** Fuentes E en respaldo por requerir suscripción, con su nota y el botón Reactivar. */
+function BackupList({ items, onChange, toast }) {
+  const [busy, setBusy] = useState(null);
+  const reactivate = async (item) => {
+    setBusy(item.id);
+    try {
+      await api.post(`/sources/${item.id}/manual-review/reactivate`);
+      toast?.success(t("«{title}» volvió a la lista de pendientes.", { title: item.title }));
+      onChange?.();
+    } catch (e) {
+      toast?.error(apiError(e, t("No se pudo reactivar la fuente")));
+    } finally {
+      setBusy(null);
+    }
+  };
+  if (!items?.length) return null;
+  return (
+    <section className="mr-backup" data-testid="manual-review-backup">
+      <h4 className="mr-title">{t("En respaldo (suscripción)")}</h4>
+      <p className="mr-hint">{t("Requieren una suscripción que hoy no se tiene: no cuentan como pendientes. Se retoman en una fase futura.")}</p>
+      {items.map((item) => (
+        <article key={item.id} className="mr-item" data-testid={`manual-backup-${item.id}`}>
+          <header className="mr-head">
+            <div style={{ minWidth: 0 }}>
+              <div className="mr-title">{item.title}</div>
+              <div className="mr-meta">
+                <Badge tone="viewer">{t("Requiere suscripción")}</Badge>
+                {item.note && <span>{item.note}</span>}
+              </div>
+            </div>
+            <div className="mr-actions">
+              <Button size="sm" variant="outline" onClick={() => reactivate(item)} loading={busy === item.id} data-testid={`manual-reactivate-${item.id}`}>
+                {t("Reactivar")}
+              </Button>
+            </div>
+          </header>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+/** Busca en validaciones anteriores las notas que mencionan la suscripción; la persona confirma cuáles pasan a respaldo. */
+function DetectSubscription({ onChange, toast }) {
+  const [list, setList] = useState(null);
+  const [picked, setPicked] = useState([]);
+  const [busy, setBusy] = useState("");
+
+  const detect = async () => {
+    setBusy("detect");
+    try {
+      const { data } = await api.get("/sources/manual-review/subscription-candidates");
+      setList(data);
+      setPicked(data.map((c) => c.id));
+    } catch (e) {
+      toast?.error(apiError(e, t("No se pudieron revisar las validaciones anteriores")));
+    } finally {
+      setBusy("");
+    }
+  };
+  const apply = async () => {
+    setBusy("apply");
+    try {
+      const { data } = await api.post("/sources/manual-review/subscription-candidates/apply", { source_ids: picked });
+      toast?.success(t("{n} fuente(s) pasaron a respaldo (suscripción).", { n: data.applied.length }));
+      setList(null);
+      onChange?.();
+    } catch (e) {
+      toast?.error(apiError(e, t("No se pudieron pasar a respaldo")));
+    } finally {
+      setBusy("");
+    }
+  };
+  const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+
+  if (list === null) {
+    return (
+      <Button size="sm" variant="ghost" onClick={detect} loading={busy === "detect"} data-testid="manual-detect-subscription">
+        {t("Detectar en validaciones anteriores")}
+      </Button>
+    );
+  }
+  return (
+    <section className="mr-backup" data-testid="manual-detect-preview">
+      <h4 className="mr-title">{t("Validaciones anteriores que mencionan la suscripción")}</h4>
+      {list.length === 0 ? (
+        <div className="mr-empty">{t("No se encontraron fuentes por pasar a respaldo.")}</div>
+      ) : (
+        <>
+          <p className="mr-hint">{t("Marque las que pasan a respaldo. La nota de la validación queda como restricción de uso.")}</p>
+          {list.map((c) => (
+            <label key={c.id} className="mr-item" style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+              <input type="checkbox" checked={picked.includes(c.id)} onChange={() => toggle(c.id)} data-testid={`manual-detect-${c.id}`} />
+              <span style={{ minWidth: 0 }}>
+                <span className="mr-title">{c.title}</span>
+                <span className="mr-meta" style={{ display: "block" }}>
+                  {t("{fecha} por {quien}", { fecha: fmtDate(c.at), quien: c.by || "-" })} · {c.note}
+                </span>
+              </span>
+            </label>
+          ))}
+        </>
+      )}
+      <div className="mr-row-end">
+        <Button size="sm" variant="ghost" onClick={() => setList(null)}>
+          {t("Cancelar")}
+        </Button>
+        {list.length > 0 && (
+          <Button size="sm" onClick={apply} loading={busy === "apply"} disabled={!picked.length} data-testid="manual-detect-apply">
+            {t("Pasar a respaldo ({n})", { n: picked.length })}
+          </Button>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -211,6 +339,8 @@ export default function ManualReviewPanel({ data, onChange, toast }) {
           {showAll ? t("Ver solo las por validar") : t("Ver también las {n} al día", { n: data.total - data.due })}
         </Button>
       )}
+      <BackupList items={data.backup} onChange={onChange} toast={toast} />
+      <DetectSubscription onChange={onChange} toast={toast} />
     </div>
   );
 }

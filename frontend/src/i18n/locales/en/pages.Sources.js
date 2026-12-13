@@ -219,6 +219,10 @@ export default {
   "Filtrar por salud": "Filter by health",
   "Cualquier salud": "Any health status",
   "Incluir retiradas": "Include retired",
+  "Requieren suscripción": "Require a subscription",
+  "Requiere suscripción": "Requires a subscription",
+  "Fuentes E en respaldo para una fase futura: requieren una suscripción que hoy no se tiene.":
+    "Level E sources kept on hold for a future phase: they require a subscription we do not have yet.",
   "Tarjetas": "Cards",
   "Tabla": "Table",
   "{n} fuentes": "{n} sources",
