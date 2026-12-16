@@ -2331,26 +2331,36 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
         findings_data, out_of_window = signal_window.filter_items(db, source, findings_data)
         if out_of_window:
             scan_progress.note("window", dropped=out_of_window)
+        # D-02: la misma senal (mismo nombre normalizado) en la misma fuente o en
+        # otro enlace de la misma organizacion entra una sola vez. Lo que ya habia
+        # entrado repetido se junta aqui, antes de guardar lo nuevo.
+        from . import signal_dedup
+
+        scope = [source.id, *siblings]
+        dedup_state = signal_dedup.consolidate(db, scope)
+        by_name: dict[str, Finding] = dedup_state["index"]
+        seen_now = datetime.now(timezone.utc)
+        keys_this_run: set[str] = set()
+        repeated = 0
         for data in findings_data:
             row = data["title"]
             # La huella se calcula sobre la fila original: estable entre corridas
             # aunque el titulo visible ahora sea el nombre del producto.
             content_hash = _hash(row, data["url"])
+            # Mismo titulo y misma URL, en esta fuente o en otro enlace de la misma
+            # organizacion: no se repite, solo se anota que se volvio a ver.
             exists = (
                 db.query(Finding)
-                .filter(Finding.source_id == source.id, Finding.content_hash == content_hash)
+                .filter(Finding.source_id.in_(scope), Finding.content_hash == content_hash)
+                .order_by(Finding.source_id != source.id)
                 .first()
             )
             if exists:
-                continue
-            # El mismo item (mismo titulo y misma URL) ya entro por otro enlace de la
-            # misma organizacion: no se repite. Con el inventario por enlace, tres
-            # fuentes de un sitio traian la misma lista de noticias tres veces.
-            if siblings and (
-                db.query(Finding.id)
-                .filter(Finding.source_id.in_(siblings), Finding.content_hash == content_hash)
-                .first()
-            ):
+                key = signal_dedup.key_of(exists)
+                if key not in keys_this_run:
+                    keys_this_run.add(key)
+                    signal_dedup.register_repeat(by_name.get(key, exists), seen_at=seen_now)
+                repeated += 1
                 continue
             if not pipeline and _upgrade_general_url(db, source, landing_url, data):
                 relinked += 1
@@ -2367,12 +2377,31 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
                     "summary": structured_summary(parsed, source.title)[:1000],
                     "raw_content": (ROW_PREFIX + row + chr(10) + (data.get("raw_content") or ""))[:5000],
                 }
+            key = signal_dedup.name_key(signal_dedup.signal_name(data))
+            keep = by_name.get(key) if key else None
+            if keep is not None:
+                # La misma senal con otra URL, otra tilde o el simbolo de marca: se
+                # conserva la primera captura. Una repeticion dentro de la misma
+                # corrida (otra fila del listado) solo aporta su indicacion.
+                if key in keys_this_run:
+                    signal_dedup.register_repeat(keep, seen_at=seen_now, area=data.get("therapeutic_area") or "", times=0)
+                else:
+                    keys_this_run.add(key)
+                    signal_dedup.register_repeat(keep, seen_at=seen_now, area=data.get("therapeutic_area") or "")
+                repeated += 1
+                continue
             finding = Finding(
                 source_id=source.id,
                 content_hash=content_hash,
                 status="nuevo",
+                name_key=key,
+                last_seen_at=seen_now,
+                capture_count=1,
                 **data,
             )
+            if key:
+                by_name[key] = finding
+                keys_this_run.add(key)
             from . import signal_links
 
             # URL consultada aparte de la URL de la senal; evidencia si no hay enlace exacto.
@@ -2427,7 +2456,10 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
         visited = f" {crawl.get('pages_visited', 1)} página(s) visitadas." if crawl else ""
         elapsed = int((time.perf_counter() - started) * 1000)
         relinked_note = f" {relinked} con enlace corregido a la página exacta." if relinked else ""
-        log.message = f"{len(findings_data)} items detectados, {new_count} nuevos.{relinked_note}{visited}{fallback_note} {elapsed} ms."
+        dedup_note = f" {repeated} ya estaban capturados (se anotó la nueva fecha)." if repeated else ""
+        if dedup_state["removed"]:
+            dedup_note += f" {dedup_state['removed']} repetidos de capturas anteriores se juntaron."
+        log.message = f"{len(findings_data)} items detectados, {new_count} nuevos.{dedup_note}{relinked_note}{visited}{fallback_note} {elapsed} ms."
         source.last_scraped_at = datetime.now(timezone.utc)
         # Primero se guardan las senales. La bitacora de paginas de busqueda y la traza
         # van despues, cada una en su propia escritura: si la base esta ocupada en ese

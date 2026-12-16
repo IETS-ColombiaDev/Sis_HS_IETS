@@ -186,6 +186,13 @@ class Finding(Base):
     link_http: Mapped[int] = mapped_column(Integer, default=0)
     link_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     evidence: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    # D-02: nombre normalizado de la senal (ver signal_dedup.name_key). Con el se
+    # reconoce la misma senal capturada otra vez en la misma fuente aunque cambie
+    # la URL, una tilde o un simbolo de marca. Se conserva la primera captura y
+    # aqui queda la fecha de la ultima y cuantas veces se vio.
+    name_key: Mapped[str] = mapped_column(String(400), default="", index=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    capture_count: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 

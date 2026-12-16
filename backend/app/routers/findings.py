@@ -14,7 +14,7 @@ from ..database import get_db
 from ..deps import get_current_user, require_permission
 from ..events import bump_state_version
 from ..audit import record_action
-from ..models import AuditLog, CycleTechnology, Finding, Note, RawRecord, Recommendation, Source, Technology, User
+from ..models import AuditLog, Finding, Note, Recommendation, Source, Technology, User
 from ..priority import compute_screening_score, explain_screening_score, screening_threshold, screening_weights
 from ..rbac import P_TECHNOLOGY_WRITE
 from ..schemas import FindingBulkStatusIn, FindingCreate, FindingOut, FindingUpdate
@@ -508,7 +508,9 @@ def create_finding(
     if not (data.get("title") or "").strip():
         raise HTTPException(status_code=422, detail="El título de la señal es obligatorio.")
     content_hash = _hash(data["title"], data.get("url", ""))
-    finding = Finding(content_hash=content_hash, **data)
+    from ..signal_dedup import name_key, signal_name
+
+    finding = Finding(content_hash=content_hash, name_key=name_key(signal_name(data)), **data)
     from .. import signal_links
 
     signal_links.annotate(finding, source)
@@ -589,45 +591,15 @@ def delete_finding(
     `descartado`, no se borra. La tecnologia huerfana se elimina con ella para que
     no quede en la bandeja de entrada una ficha sin captura de origen.
     """
+    from ..signal_dedup import FindingLocked, remove_finding
+
     finding = db.get(Finding, finding_id)
     if not finding:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hallazgo no encontrado")
-    tech = db.query(Technology).filter(Technology.finding_id == finding.id).first()
-    if tech is not None:
-        in_cycle = (
-            db.query(func.count(CycleTechnology.id))
-            .filter(CycleTechnology.technology_id == tech.id)
-            .scalar()
-            or 0
-        )
-        if in_cycle or tech.status != "capturada_no_asignada" or tech.merged_into_id:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    "La señal ya originó una tecnología asignada a un ciclo: forma parte del "
-                    "expediente y no se elimina. Márquela como descartada."
-                ),
-            )
-        absorbed = db.query(func.count(Technology.id)).filter(Technology.merged_into_id == tech.id).scalar() or 0
-        if absorbed:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Otra tecnología se fusionó en esta; no se puede eliminar. Márquela como descartada.",
-            )
-    db.query(RawRecord).filter(RawRecord.finding_id == finding.id).update(
-        {RawRecord.finding_id: None, RawRecord.technology_id: None}, synchronize_session=False
-    )
-    db.query(Note).filter(Note.entity_type == "finding", Note.entity_id == finding.id).delete(
-        synchronize_session=False
-    )
-    if tech is not None:
-        from ..models import MergeProposal
-
-        db.query(MergeProposal).filter(
-            (MergeProposal.technology_a_id == tech.id) | (MergeProposal.technology_b_id == tech.id)
-        ).delete(synchronize_session=False)
-        db.delete(tech)
-    db.delete(finding)
+    try:
+        remove_finding(db, finding)
+    except FindingLocked as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     db.commit()
     bump_state_version(db)
     return None

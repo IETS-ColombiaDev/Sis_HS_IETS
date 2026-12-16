@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.35.0 · actualizada el 9 de diciembre de 2026 (las fuentes que bloquean la lectura automática se leen desde su registro oficial: ClinicalTrials.gov, openFDA, PubMed, su RSS o su sala de prensa; «deduplicación» bien escrita; lo escrito en una ventana ya no salta al primer campo; asistente de navegación fuera de la cabecera; ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
+| **Versión del sistema** | 7.35.1 · actualizada el 16 de diciembre de 2026 (una señal que la fuente vuelve a traer ya no se repite en la bandeja: queda la primera captura con la fecha de la última; las fuentes que bloquean la lectura automática se leen desde su registro oficial: ClinicalTrials.gov, openFDA, PubMed, su RSS o su sala de prensa; «deduplicación» bien escrita; lo escrito en una ventana ya no salta al primer campo; asistente de navegación fuera de la cabecera; ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -756,7 +756,7 @@ Desde Vigilancia o desde Fuentes › **Ingerir**:
 5. De cada página lee el cuerpo y, además, lo que la página trae **plegado u oculto**: acordeones, pestañas, bloques «ver más» y **tablas**. No toma menús, pies de página ni avisos de cookies.  
 6. Abre los **documentos PDF** que encuentra y lee su texto.  
 7. OCR / IA según casillas globales y de la fuente.  
-8. Huella: si el contenido ya existía, no crea señal duplicada.
+8. Huella: si el contenido ya existía, no crea señal duplicada. Tampoco la crea si la señal tiene el **mismo nombre** que una ya capturada en la misma fuente (o en otro enlace de la misma organización), aunque cambie la URL, una tilde, las mayúsculas o el símbolo ® o ™. Se conserva la primera captura y se anota la fecha de la última vez que se vio. Los repetidos que hubieran entrado antes se juntan en la siguiente captura de la fuente, salvo que el equipo ya los haya trabajado.
 
 **Lo que no puede leer.** Los sitios que arman su contenido con JavaScript después de cargar (por ejemplo AIFA o Boehringer) o que exigen pulsar para pedir más datos al servidor: ese contenido no está en la página descargada. El Diagnóstico para la matriz (14.3) los señala para registrar una URL más específica o pasarlos a consulta manual.
 

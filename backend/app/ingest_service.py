@@ -683,6 +683,8 @@ def persist_record(
         title=record.title,
         weights=screening_weights(db),
     )
+    from . import signal_dedup
+
     finding = Finding(
         source_id=source.id,
         title=record.title[:600],
@@ -696,6 +698,8 @@ def persist_record(
         therapeutic_area=(record.therapeutic_area or record.indication)[:300],
         published_date=record.published_date[:60],
         content_hash=content_hash,
+        name_key=signal_dedup.name_key(record.commercial_name or record.title),
+        last_seen_at=datetime.now(timezone.utc),
         screening_score=score,
         status="nuevo",
         details=product_details.merge(

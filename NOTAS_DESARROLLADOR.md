@@ -2087,3 +2087,25 @@ entrar»: el sitio responde 403/406 o no contesta a un centro de datos, y Google
 Doc Guide y Reuters Salud. Reuters Salud es un servicio por suscripción descontinuado: corregir en la matriz, igual
 que «Medical Data» (apunta a New Scientist).
 
+## 7.35.1: desduplicación de señales dentro de la misma fuente (D-02)
+
+Origen: revisión de la matriz de fuentes (Lorena Merchán, 15/12/2026). La misma señal aparecía repetida en 10 de 26
+fuentes revisadas; en Amgen, más de cuatro veces. La huella de captura (`content_hash`) se calcula sobre el título
+crudo y la URL, así que otra URL, una tilde o el símbolo de marca bastaban para que la señal entrara de nuevo.
+
+- `app/signal_dedup.py` (nuevo): `name_key` normaliza el nombre (minúsculas, sin tildes ni ®/™/©, puntuación como
+  espacio, espacios simples). La identidad de la señal es ese nombre (de la tecnología o, si no hay, del título) y la
+  fuente, contando los otros enlaces activos de la misma organización (`sibling_source_ids`).
+- `consolidate`: al empezar el guardado de cada captura junta los repetidos que ya hubieran entrado. Conserva la
+  primera captura, le pasa la fecha de la última y el número de capturas, y suma la indicación si la copia traía otra.
+  Solo borra copias en estado `nuevo` cuya tecnología siga en bandeja sin asignar; lo trabajado por el equipo, lo que
+  entró a un ciclo y lo que trajo un conector (con `RawRecord`) no se toca.
+- `remove_finding`/`removal_blocker`: la lógica de borrado de `DELETE /findings/{id}` pasa a este módulo para que la
+  use también la consolidación, con las mismas reglas.
+- `scraper.py`: una repetición (por huella o por nombre) ya no crea señal; actualiza `last_seen_at` y
+  `capture_count`. El mensaje de la bitácora de captura dice cuántas estaban ya capturadas y cuántas se juntaron.
+- Modelo y migración `0016`: `findings.name_key` (con índice), `last_seen_at` y `capture_count`. Las filas viejas
+  quedan con `name_key` vacío y se completa en la siguiente captura de su fuente.
+- Los conectores (API) no cambian: siguen desduplicando por identificador externo. La desduplicación entre fuentes
+  distintas es D-11.
+- `tests/test_dedup_misma_fuente.py`: 14 pruebas con los casos de Abbott, Amgen, AstraZeneca, GE, Gilead y J&J.
