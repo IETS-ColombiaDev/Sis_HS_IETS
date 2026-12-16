@@ -160,4 +160,6 @@ export default {
   "Asignar {n}": "Assign {n}",
   "Se asignarán <b>{n}</b> de {total} señal(es) seleccionadas al ciclo <b>{code}</b>.": "<b>{n}</b> of the {total} selected signal(s) will be assigned to cycle <b>{code}</b>.",
   "{n} señal(es) quedan fuera porque les falta clúster o tipología. La metodología exige ambos antes de entrar al ciclo.": "{n} signal(s) are left out because they lack a cluster or technology type. The methodology requires both before entering the cycle.",
+  "Aprobada en {year}, antes de {cutoff} (regla {rule}, propuesta).": "Approved in {year}, before {cutoff} (rule {rule}, proposed).",
+  "Descarte sugerido: {reason}": "Suggested discard: {reason}",
 };

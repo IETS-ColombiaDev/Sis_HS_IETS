@@ -2149,3 +2149,33 @@ Origen: piloto de 45 señales (semilla 2000). El sistema acertó el clúster el 
   Era el origen de las 45 condiciones por defecto del piloto.
 - `tests/test_calibracion_ia.py`: 12 pruebas (carga del JSON, armado del prompt, parciales, excluidos, parámetro de
   versión, respuesta con regla y justificación, condición sin valor por defecto, «Ninguna» en la edición).
+
+## 7.37.0: fecha de aprobación y descarte sugerido por R-08 (D-07)
+
+Origen: piloto de 45 señales. OraQuick (aprobado en 2004) entró como señal nueva; las evaluadoras la descartaron como
+«Tecnología no nueva». R-08 («si la aprobación es anterior a 2021, la señal no es pertinente») sigue en estado
+Propuesta, así que el sistema sugiere y no descarta.
+
+- `app/discard_rules.py` (nuevo):
+  - `find_approvals(text)`: fechas pegadas a una palabra de aprobación en la misma frase (inglés y español; formas
+    `03/26/2004`, `2004-03-26`, `March 26, 2004`, `26 de marzo de 2004`, `marzo de 2004`, `2004`). Ignora las que
+    todavía no existen (`seeking`, `submitted`, `expected`, `solicitud`, `pendiente`).
+  - `approval_info(texts, fda_date, ema_date)`: junta lo del texto (título, resumen, cita de la evidencia y resaltado
+    `#:~:text=` de la URL) con las fechas de los conectores.
+  - `approval_suggestion(info)`: sugiere «Tecnología no nueva» (R-08) solo si la aprobación más reciente es anterior a
+    2021 (`APPROVAL_CUTOFF_YEAR`). Una aprobación vieja más otra reciente (nueva indicación) no sugiere nada.
+  - `apply(tech, finding)`: guarda `approval_info` y `discard_suggestion`; completa `fda_approval_date` o
+    `ema_approval_date` si están vacías y el texto trae la fecha exacta con la agencia.
+- Migración `0017`: `technologies.approval_info` y `technologies.discard_suggestion` (JSON). Se expone en
+  `TechnologyOut`. `discard_suggestion` es genérico (`reason`, `rule`, `rule_state`, `note`): lo usarán R-07 (D-10) y
+  R-12 (D-13).
+- Se evalúa en `technology_service.sync_technology_from_finding`, al editar las fechas de aprobación
+  (`PUT /technologies/{id}`) y con `POST /ingest/reprocess?target=descarte_sugerido` (también entra en `all`, porque no
+  descarta). `main.backfill_discard_suggestions` lo corre una vez al arrancar sobre la bandeja.
+- Bandeja: etiqueta «Descarte sugerido: motivo» con el año y la regla al pasar el mouse; el botón Descartar de la fila
+  trae el motivo escrito.
+- Amplatzer Amulet (921 del piloto): el listado de la FDA trae 08/14/2021, que es la aprobación del Amulet en la FDA; el
+  2016 que anotaron las evaluadoras no está en la fuente. Ese caso lo cubre el cruce con INVIMA (D-06, regla R-04).
+- `tests/test_regla_aprobacion_2021.py`: 19 pruebas (lectura de fechas, fechas que no son aprobación, nueva
+  indicación, fechas de conector, captura de OraQuick, campo FDA, edición, reproceso).
+

@@ -49,7 +49,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
-from . import product_details
+from . import discard_rules, product_details
 from .audit import record_action
 from .ingest.fda import FdaConnector
 from .ingest.pipeline_rows import ROW_PREFIX, apply_pipeline_fields, is_pipeline_source, parse_row
@@ -308,6 +308,35 @@ def reprocess_noise(db: Session, *, apply: bool = False, actor: str = "reproceso
     return _finish(db, "ruido", changes, apply=apply, actor=actor)
 
 
+def reprocess_discard_suggestions(db: Session, *, apply: bool = False, actor: str = "reproceso") -> dict:
+    """Fecha de aprobacion y descarte sugerido (D-07) de lo que sigue en la bandeja.
+
+    No descarta nada: solo guarda la sugerencia que el equipo confirma o ignora.
+    """
+    changes: list[dict] = []
+    techs = (
+        db.query(Technology)
+        .filter(Technology.status == STAGING_STATUS, Technology.merged_into_id.is_(None))
+        .order_by(Technology.id)
+        .all()
+    )
+    findings = {f.id: f for f in db.query(Finding).filter(Finding.id.in_([t.finding_id for t in techs if t.finding_id]))}
+    for tech in techs:
+        before = tech.discard_suggestion
+        if not discard_rules.apply(tech, findings.get(tech.finding_id)):
+            continue
+        if tech.discard_suggestion != before:
+            changes.append(
+                {
+                    "technology_id": tech.id,
+                    "motivo": "descarte_sugerido",
+                    "antes": before,
+                    "despues": tech.discard_suggestion,
+                }
+            )
+    return _finish(db, "descarte_sugerido", changes, apply=apply, actor=actor)
+
+
 def _finish(db: Session, target: str, changes: list[dict], *, apply: bool, actor: str) -> dict:
     if apply and changes:
         record_action(
@@ -331,6 +360,8 @@ def reprocess_all(db: Session, *, apply: bool = False, only: str = "all", actor:
         results.append(reprocess_pipelines(db, apply=apply, actor=actor))
     if only in ("all", "producto"):
         results.append(reprocess_product_details(db, apply=apply, actor=actor))
+    if only in ("all", "descarte_sugerido"):
+        results.append(reprocess_discard_suggestions(db, apply=apply, actor=actor))
     # El ruido no entra en "all": descarta senales y se pide de forma expresa.
     if only == "ruido":
         results.append(reprocess_noise(db, apply=apply, actor=actor))
@@ -347,7 +378,7 @@ def main() -> None:  # pragma: no cover - uso manual
 
     parser = argparse.ArgumentParser(description="Reprocesa desde el crudo los mapeos corregidos (openFDA y pipelines).")
     parser.add_argument("--apply", action="store_true", help="Escribe los cambios. Sin esta bandera solo simula.")
-    parser.add_argument("--only", choices=("all", "fda", "pipeline", "producto", "ruido"), default="all")
+    parser.add_argument("--only", choices=("all", "fda", "pipeline", "producto", "descarte_sugerido", "ruido"), default="all")
     args = parser.parse_args()
     audit.install_listeners()
     db = SessionLocal()

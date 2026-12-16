@@ -11,9 +11,9 @@ Una tarea por rama y por PR hacia `develop`. Estados: Pendiente, En curso, En re
 | D-04 | Leer tablas, listados, PDF, XML y páginas con JavaScript | Pendiente | | | El backend no ejecuta JavaScript hoy |
 | D-05 | Guardado de fuentes con suscripción | Terminada | PR #89 (Valery) | 13/12/2026 | Falta la validación manual de Lorena |
 | D-06 | Cruce con la base de registros INVIMA | Pendiente | | | Falta la ruta de la base de Juan Páez |
-| D-07 | Fecha de aprobación y regla R-08 (antes de 2021) | Pendiente | | | R-08 en estado Propuesta |
+| D-07 | Fecha de aprobación y regla R-08 (antes de 2021) | En revisión | `feat/regla-aprobacion-2021` | 16/12/2026 | v7.37.0. Sugiere, no descarta (R-08 en estado Propuesta). Amplatzer depende de D-06 |
 | D-08 | Correo al Dr. Lucas sobre los clústeres | Borrador entregado | `Intruccion26/salida/correo_dr_lucas_validacion_clusteres.md` | 16/12/2026 | Lo envía Carlos |
-| D-09 | Cargar la calibración v1 en la IA | En revisión | `feat/calibracion-ia-v1` | 16/12/2026 | v7.36.0. La kappa se mide en la segunda muestra (D-15) |
+| D-09 | Cargar la calibración v1 en la IA | Terminada | PR #95 | 16/12/2026 | v7.36.0. La kappa se mide en la segunda muestra (D-15) |
 | D-10 | Descarte sugerido para moléculas solo con código (R-07) | Pendiente | | | |
 | D-11 | Desduplicar entre fuentes y registrar Nueva indicación | Pendiente | | | Depende de D-02 |
 | D-12 | Enlace profundo a la señal | Pendiente | | | |
@@ -35,3 +35,9 @@ Una tarea por rama y por PR hacia `develop`. Estados: Pendiente, En curso, En re
   `calibracion_eh_v1.json`, y devuelve si sirve, el motivo de descarte, la regla aplicada y una justificación. El
   archivo es un parámetro de Configuración › Inteligencia. Se agrega la condición «Ninguna» y el sistema deja de marcar
   Emergente o Nueva por el horizonte.
+- **16/12/2026.** D-09 fusionado en `develop` (PR #95).
+- **16/12/2026.** D-07: el sistema saca la fecha de aprobación de la fuente y de los registros de la FDA y la EMA. Si la
+  aprobación más reciente es anterior a 2021, la señal llega a la bandeja con «Descarte sugerido: Tecnología no nueva»
+  (R-08). No descarta: lo confirma una persona. OraQuick (2004) queda con la sugerencia. Amplatzer Amulet no: su fuente
+  trae la aprobación de la FDA del 14/08/2021; el 2016 que anotaron las evaluadoras no aparece en la fuente, y ese caso
+  lo resuelve el cruce con INVIMA (D-06).

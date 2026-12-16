@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import String, cast, exists, func, or_
 from sqlalchemy.orm import Session
 
-from .. import audit, corroboration, cycle_service, evaluation_service, reliability_service, screening_service
+from .. import audit, corroboration, cycle_service, discard_rules, evaluation_service, reliability_service, screening_service
 from ..classification import suggest_cluster, suggest_tech_type
 from ..database import get_db
 from ..deps import get_current_user, require_permission
@@ -713,6 +713,9 @@ def update_technology(
 
     for key, value in data.items():
         setattr(tech, key, value)
+    # D-07: si cambian las fechas de aprobacion, se recalcula el descarte sugerido.
+    if {"fda_approval_date", "ema_approval_date"} & data.keys():
+        discard_rules.apply(tech, db.get(Finding, tech.finding_id) if tech.finding_id else None)
     db.commit()
     db.refresh(tech)
     bump_state_version(db)

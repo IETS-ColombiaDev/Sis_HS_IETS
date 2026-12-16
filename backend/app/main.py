@@ -159,6 +159,25 @@ def backfill_product_details() -> None:
         db.close()
 
 
+def backfill_discard_suggestions() -> None:
+    """Una sola vez: fecha de aprobacion y descarte sugerido (D-07) de la bandeja."""
+    from . import settings_store
+    from .reprocess_service import reprocess_discard_suggestions
+
+    key = "discard_suggestions.backfill_v1"
+    db = SessionLocal()
+    try:
+        if settings_store.get_value(db, key, ""):
+            return
+        result = reprocess_discard_suggestions(db, apply=True, actor="arranque")
+        settings_store.set_value(db, key, str(result["changed"]))
+    except Exception as exc:  # noqa: BLE001
+        db.rollback()
+        log.warning("No se pudieron calcular los descartes sugeridos: %s", exc)
+    finally:
+        db.close()
+
+
 def seed_official_cycles() -> None:
     """Sincroniza los ciclos oficiales 2026 sin impedir nunca el arranque.
 
@@ -345,6 +364,7 @@ async def lifespan(app: FastAPI):
         backfill_screening_scores()
         migrate_to_technologies()
         backfill_product_details()
+        backfill_discard_suggestions()
         seed_official_cycles()
         seed_api_sources()
         backfill_signal_links()

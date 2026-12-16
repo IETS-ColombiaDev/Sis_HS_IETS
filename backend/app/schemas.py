@@ -949,6 +949,9 @@ class TechnologyOut(BaseModel):
     phase3_completion_date: date | None = None
     fda_approval_date: date | None = None
     ema_approval_date: date | None = None
+    # D-07: fechas de aprobacion halladas y descarte sugerido por una regla.
+    approval_info: dict | None = None
+    discard_suggestion: dict | None = None
     # Datos de producto (RF-003).
     dosage_form: str = ""
     strength: str = ""

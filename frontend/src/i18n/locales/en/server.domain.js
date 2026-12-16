@@ -411,6 +411,8 @@ export default {
 
   // ---------------------------------------------------------------- reprocess_service.py
   "Ruido de captura": "Capture noise",
+  "Tecnología no nueva": "Not a new technology",
+  "Información insuficiente (código sin nombre)": "Insufficient information (code without a name)",
   "Repetida: el mismo ítem ya entró por otro enlace de la misma organización":
     "Repeated: the same item already came in through another link from the same organization",
   "Producto de consumo o de venta libre (Health Canada)": "Consumer or over-the-counter product (Health Canada)",

@@ -308,6 +308,7 @@
 .staging-rel--confiable { background: #d1fae5; color: #065f46; }
 .staging-rel--verificar { background: #fef3c7; color: #92400e; }
 .staging-rel--baja { background: #fee2e2; color: #991b1b; }
+.staging-rel--descarte { background: #f1f5f9; color: #475569; border: 1px dashed #94a3b8; }
 
 /* Tipo de enlace y evidencia de captura (RF-001). */
 .sl-box { margin: 8px 0 4px; }

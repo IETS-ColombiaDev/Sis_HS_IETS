@@ -523,6 +523,12 @@ class Technology(Base):
     fda_approval_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     ema_approval_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     invima_registry: Mapped[str] = mapped_column(String(200), default="")
+    # D-07: fechas de aprobacion halladas en la fuente o en los conectores
+    # ({"latest_year", "earliest_year", "approvals": [...]}), ver discard_rules.
+    approval_info: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    # Descarte sugerido por una regla en estado Propuesta (R-07, R-08, R-12):
+    # {"reason", "rule", "rule_state", "note"}. Solo lo confirma una persona.
+    discard_suggestion: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     regulatory_status: Mapped[str] = mapped_column(String(120), default="")
     development_phase: Mapped[str] = mapped_column(String(120), default="")
 

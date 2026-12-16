@@ -11,7 +11,7 @@ from datetime import date, datetime, timezone
 
 from sqlalchemy.orm import Session
 
-from . import product_details
+from . import discard_rules, product_details
 from .classification import suggest_cluster, suggest_condition, suggest_tech_type
 from .models import Cycle, CycleTechnology, Finding, Technology
 
@@ -132,6 +132,9 @@ def sync_technology_from_finding(
     published = _parse_date(finding.published_date)
     if published and tech.phase3_completion_date is None and "iii" in (finding.phase or "").lower():
         tech.phase3_completion_date = published
+
+    # D-07: fecha de aprobacion y descarte sugerido por R-08 (no descarta).
+    discard_rules.apply(tech, finding)
 
     if commit:
         db.commit()

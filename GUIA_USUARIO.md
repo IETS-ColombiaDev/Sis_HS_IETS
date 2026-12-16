@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.36.0 · actualizada el 16 de diciembre de 2026 (la IA clasifica con la calibración del piloto: reglas, ejemplos resueltos, regla aplicada y justificación; nueva condición «Ninguna»; a la bandeja solo entran nombres de producto o molécula, no frases del texto; una señal que la fuente vuelve a traer ya no se repite en la bandeja: queda la primera captura con la fecha de la última; las fuentes que bloquean la lectura automática se leen desde su registro oficial: ClinicalTrials.gov, openFDA, PubMed, su RSS o su sala de prensa; «deduplicación» bien escrita; lo escrito en una ventana ya no salta al primer campo; asistente de navegación fuera de la cabecera; ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
+| **Versión del sistema** | 7.37.0 · actualizada el 16 de diciembre de 2026 (las señales aprobadas antes de 2021 llegan a la bandeja con «Descarte sugerido: Tecnología no nueva»; el sistema saca la fecha de aprobación de la fuente; la IA clasifica con la calibración del piloto: reglas, ejemplos resueltos, regla aplicada y justificación; nueva condición «Ninguna»; a la bandeja solo entran nombres de producto o molécula, no frases del texto; una señal que la fuente vuelve a traer ya no se repite en la bandeja: queda la primera captura con la fecha de la última; las fuentes que bloquean la lectura automática se leen desde su registro oficial: ClinicalTrials.gov, openFDA, PubMed, su RSS o su sala de prensa; «deduplicación» bien escrita; lo escrito en una ventana ya no salta al primer campo; asistente de navegación fuera de la cabecera; ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -969,6 +969,15 @@ La vigilancia sin IA lee páginas y decide con reglas qué es una señal. Esas r
 Desde el 16 de diciembre de 2026 también revisa el **nombre** de cada señal, venga de las reglas o de la IA: si no nombra un producto ni una molécula, no entra. Se retienen las frases que describen una categoría («Equipos médicos con habilitación de inteligencia artificial por la FDA», «Emerging medical technologies»), los marcos, colecciones y bases de datos, y lo que no es salud (alimentos, cosméticos). Pasan los nombres con código, marca, sigla propia o principio activo («AZD9574», «Hugo RAS», «Sevoflurano») y los nombres cortos o escritos como nombre propio («Organ Care System Heart»). En la bitácora de captura queda cuántas señales no entraron por eso.
 
 Usa exactamente el mismo criterio que la captura: no descarta nada que hoy entraría. Solo toca señales proactivas sin asignar; las postulaciones y lo que ya está en un ciclo no se tocan.
+
+### 10.13 Descarte sugerido
+
+Algunas reglas de la calibración del piloto siguen en estado **Propuesta**: Diana y Lorena todavía no las validan. Mientras tanto el sistema no descarta con ellas; solo deja en la fila una etiqueta gris, **Descarte sugerido: motivo**, y usted decide.
+
+- **Tecnología no nueva (regla R-08).** El sistema busca la fecha de aprobación en la fuente («Approval Date: 03/26/2004», «approved in 2016», «aprobado por la FDA en marzo de 2004») y en los registros de la FDA y la EMA. Si la aprobación más reciente que encuentra es anterior a 2021, sugiere el descarte. Si la fuente cuenta una aprobación vieja y otra de 2021 en adelante (una nueva indicación, por ejemplo), no sugiere nada. No cuenta las aprobaciones que todavía no existen («seeking approval», «solicitud de aprobación»).
+- Al pasar el mouse por la etiqueta se ve el año y la regla. Si pulsa **Descartar** en esa fila, el motivo ya viene escrito; puede cambiarlo.
+- Si la fuente trae la fecha exacta y el campo de aprobación FDA o EMA está vacío, el sistema lo completa. Si usted cambia esa fecha en la ficha, la sugerencia se recalcula.
+- Lo que ya estaba en la bandeja se revisó una vez al actualizar a la versión 7.37.0.
 
 ### 10.10 Bandeja Legacy
 

@@ -43,6 +43,21 @@ const RELIABILITY_LABEL = { confiable: t("Confiable"), verificar: t("Verificar")
 // Etiqueta de la condición; el valor (`emergente`, `nueva`) es el que viaja al servidor.
 const CONDITION_NAME = { emergente: t("emergente"), nueva: t("nueva"), ninguna: t("ninguna") };
 
+// D-07: descarte que sugiere una regla en estado Propuesta. Lo confirma una persona.
+const discardNote = (suggestion) => {
+  if (!suggestion) return "";
+  if (suggestion.rule === "R-08" && suggestion.year) {
+    return t("Aprobada en {year}, antes de {cutoff} (regla {rule}, propuesta).", {
+      year: suggestion.year,
+      cutoff: suggestion.cutoff || 2021,
+      rule: suggestion.rule,
+    });
+  }
+  return ts(suggestion.note || "");
+};
+const discardText = (suggestion) =>
+  suggestion ? `${ts(suggestion.reason || "")}. ${discardNote(suggestion)}`.trim() : "";
+
 /** Datos de producto bajo el nombre de la senal (RF-003): forma, concentracion, marca, modelo. */
 function ProductFacts({ item }) {
   const facts = [
@@ -404,8 +419,8 @@ export default function Staging() {
     setSelected(new Set());
   };
 
-  const openDiscard = (ids) => {
-    setDiscardReason("");
+  const openDiscard = (ids, suggestion = null) => {
+    setDiscardReason(discardText(suggestion));
     setDiscardIds(ids);
   };
 
@@ -963,6 +978,15 @@ export default function Staging() {
                                 {t("En {n} fuentes", { n: item.corroboration_count })}
                               </span>
                             )}
+                            {item.discard_suggestion && view === "pendientes" && (
+                              <span
+                                className="staging-rel staging-rel--descarte"
+                                title={discardNote(item.discard_suggestion)}
+                                data-testid={`staging-discard-hint-${item.id}`}
+                              >
+                                {t("Descarte sugerido: {reason}", { reason: ts(item.discard_suggestion.reason || "") })}
+                              </span>
+                            )}
                             {RELIABILITY_LABEL[item.reliability_verdict] && (
                               <span
                                 className={`staging-rel staging-rel--${item.reliability_verdict}`}
@@ -1019,7 +1043,7 @@ export default function Staging() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => openDiscard([item.id])}
+                            onClick={() => openDiscard([item.id], item.discard_suggestion)}
                             title={t("Descartar: tecnología ya conocida")}
                             data-testid={`staging-discard-${item.id}`}
                           >
