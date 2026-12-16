@@ -2109,3 +2109,23 @@ crudo y la URL, así que otra URL, una tilde o el símbolo de marca bastaban par
 - Los conectores (API) no cambian: siguen desduplicando por identificador externo. La desduplicación entre fuentes
   distintas es D-11.
 - `tests/test_dedup_misma_fuente.py`: 14 pruebas con los casos de Abbott, Amgen, AstraZeneca, GE, Gilead y J&J.
+
+## 7.35.2: solo entran nombres de producto o molécula (D-03)
+
+Origen: piloto de 45 señales (615, 1070, 1166 y 1260 no eran tecnologías) y revisión de la matriz (Abbott y GE
+devolvían frases como «Equipos médicos con habilitación de inteligencia artificial por la FDA»). Lo que proponía la
+IA no pasaba por `rules_gate`, así que esas frases llegaban a la bandeja.
+
+- `scraper.name_noise_reason(name)`: revisa el nombre que queda en la bandeja (tecnología o, si no hay, título).
+  Aplica `capture_noise_reason` y además retiene marcos, colecciones y bases de datos (`contenido_general`), lo que
+  no es salud (`no_es_salud`) y las frases en minúscula sin marca de producto (`frase_generica`). Una marca de
+  producto es un código, ®/™, una DCI, una presentación, un número, una mayúscula interna o una sigla propia (las
+  siglas de agencia o de categoría, como FDA o IA, no cuentan). Los nombres de una o dos palabras pasan.
+- `scraper.py`: el bucle de guardado aplica el filtro a todo candidato que no sea fila de pipeline, con IA o sin
+  ella, y anota en la bitácora cuántos no entraron.
+- `reprocess_service.reprocess_noise` (Depurar ruido): también revisa el nombre de lo que ya está en la bandeja,
+  salvo las filas de pipeline.
+- Los títulos de artículo que son una oración completa con punto final (PubMed 1377 y 1381 del piloto) tampoco
+  pasan, porque no son un nombre. Los conectores API no cambian.
+- `tests/test_filtro_nombres_producto.py`: 42 nombres que pasan (37 del piloto y 5 de otras fuentes), 8 frases que no, la captura con IA y
+  Depurar ruido.

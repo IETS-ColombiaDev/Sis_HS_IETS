@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.35.1 · actualizada el 16 de diciembre de 2026 (una señal que la fuente vuelve a traer ya no se repite en la bandeja: queda la primera captura con la fecha de la última; las fuentes que bloquean la lectura automática se leen desde su registro oficial: ClinicalTrials.gov, openFDA, PubMed, su RSS o su sala de prensa; «deduplicación» bien escrita; lo escrito en una ventana ya no salta al primer campo; asistente de navegación fuera de la cabecera; ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
+| **Versión del sistema** | 7.35.2 · actualizada el 16 de diciembre de 2026 (a la bandeja solo entran nombres de producto o molécula, no frases del texto; una señal que la fuente vuelve a traer ya no se repite en la bandeja: queda la primera captura con la fecha de la última; las fuentes que bloquean la lectura automática se leen desde su registro oficial: ClinicalTrials.gov, openFDA, PubMed, su RSS o su sala de prensa; «deduplicación» bien escrita; lo escrito en una ventana ya no salta al primer campo; asistente de navegación fuera de la cabecera; ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -962,6 +962,8 @@ La vigilancia sin IA lee páginas y decide con reglas qué es una señal. Esas r
 1. Pulse **Depurar ruido**. El sistema revisa las señales sin asignar y muestra cuántas no son tecnologías, agrupadas por motivo, con ejemplos. Todavía no cambia nada.
 2. Revise la lista. Si está de acuerdo, pulse **Pasar N a Descartadas**.
 3. Las señales pasan a la pestaña **Descartadas** con el motivo «Ruido de captura: …». No se borran: desde esa pestaña se restauran.
+
+Desde el 16 de diciembre de 2026 también revisa el **nombre** de cada señal, venga de las reglas o de la IA: si no nombra un producto ni una molécula, no entra. Se retienen las frases que describen una categoría («Equipos médicos con habilitación de inteligencia artificial por la FDA», «Emerging medical technologies»), los marcos, colecciones y bases de datos, y lo que no es salud (alimentos, cosméticos). Pasan los nombres con código, marca, sigla propia o principio activo («AZD9574», «Hugo RAS», «Sevoflurano») y los nombres cortos o escritos como nombre propio («Organ Care System Heart»). En la bitácora de captura queda cuántas señales no entraron por eso.
 
 Usa exactamente el mismo criterio que la captura: no descarta nada que hoy entraría. Solo toca señales proactivas sin asignar; las postulaciones y lo que ya está en un ciclo no se tocan.
 

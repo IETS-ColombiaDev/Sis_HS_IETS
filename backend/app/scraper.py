@@ -1743,7 +1743,86 @@ NOISE_LABELS = {
     "evento_o_riesgo": "Evento, webinar o viñeta de riesgos, sin producto",
     "titulo_del_sitio": "Título del propio sitio, página educativa o pregunta, sin producto",
     "navegacion": "Opción de menú o categoría, sin producto",
+    "frase_generica": "Contenido general sin tecnología específica: frase o categoría, sin nombre de producto ni molécula",
+    "contenido_general": "Contenido general sin tecnología específica: marco, colección, base de datos o panorama",
+    "no_es_salud": "No corresponde a tecnología en salud (alimentos, cosméticos u otros)",
 }
+
+# D-03: senales que no nombran un producto ni una molecula. Salen del piloto de
+# 45 senales (615, 1070, 1166, 1260) y de la revision de la matriz (Abbott, GE).
+_GENERAL_CONTENT = re.compile(
+    r"\b(framework|marco (de|para|regulatorio)|colecci[oó]n|collections?|datasets?|base de datos|databases?|"
+    r"patentscope|patents?|patentes?|readiness level|white ?paper|roadmap|hoja de ruta|landscape|panorama|"
+    r"trends|tendencias)\b",
+    re.I,
+)
+_NON_HEALTH = re.compile(
+    r"\b(foods?|alimentos?|beverages?|bebidas?|cosmetics?|cosm[eé]ticos?|tobacco|tabaco|agricultur\w*|"
+    r"agr[ií]col\w*|veterinar\w*|livestock|ganader\w*)\b",
+    re.I,
+)
+# Siglas que no identifican un producto: agencias, paises y abreviaturas de categoria.
+_GENERIC_ACRONYMS = {
+    "FDA", "EMA", "INVIMA", "WHO", "OMS", "OPS", "PAHO", "NIH", "NHS", "CDC", "EU", "UE", "US", "USA", "UK",
+    "AI", "IA", "ML", "IT", "TI", "CE", "IVD", "CT", "TC", "MRI", "RM", "PET", "ECG", "EKG", "DNA", "ADN", "RNA",
+    "ARN", "R&D", "I+D", "COVID", "HTA", "ETS", "NEW", "LLC", "INC",
+}
+_INNER_CAPITAL = re.compile(r"\b[a-z]+[A-Z]\w*|\b[A-Z][a-z]+[A-Z]\w*")
+_NAME_WORDS = re.compile(r"[^\W\d_][\w'’&+-]*")
+
+
+def _names_something(name: str) -> bool:
+    """Marca concreta de producto: codigo, marca registrada, DCI, presentacion o nombre propio."""
+    if _STRICT_PRODUCT.search(name) or _STRICT_DRUG_SUFFIX.search(name) or _DOSAGE_FORM.search(name):
+        return True
+    if re.search(r"\d", name) or _INNER_CAPITAL.search(name):
+        return True
+    for word in _NAME_WORDS.findall(name):
+        bare = word.strip("'’-")
+        if len(bare) >= 2 and bare.isupper() and bare.upper() not in _GENERIC_ACRONYMS:
+            return True
+    return False
+
+
+def name_noise_reason(name: str) -> str:
+    """Por que el nombre de una senal no es un producto ni una molecula ("" si lo es).
+
+    Se aplica al nombre que queda en la bandeja (la tecnologia o, si no hay, el
+    titulo), tambien cuando lo propuso la IA. Lo que deja pasar:
+
+    - Un nombre con marca concreta (codigo, ®, DCI, sigla propia, mayuscula interna).
+    - Un nombre corto (una o dos palabras), como "Sevoflurano" o "Hugo RAS".
+    - Un nombre en tipo titulo ("Organ Care System Heart", "Head Auto Views").
+
+    Lo que retiene:
+
+    - Marcos, colecciones, bases de datos o panoramas ("Imperial Regulatory
+      Readiness Level (RRL) framework", "Coleccion SEP de PATENTSCOPE").
+    - Lo que no es salud ("Quality Authentication System on Children's Favorite Food").
+    - Una frase en minusculas que describe una categoria y no nombra nada
+      ("Equipos medicos con habilitacion de inteligencia artificial por la FDA",
+      "Emerging medical technologies").
+    """
+    name = (name or "").strip()
+    if not name:
+        return ""
+    code = capture_noise_reason(name)
+    if code:
+        return code
+    if _GENERAL_CONTENT.search(name):
+        return "contenido_general"
+    if _NON_HEALTH.search(name) and not _HEALTH_ANCHOR.search(name):
+        return "no_es_salud"
+    if _names_something(name):
+        return ""
+    words = _NAME_WORDS.findall(re.sub(r"\([^)]*\)", " ", name))
+    if len(words) < 3:
+        return ""
+    # Despues de la primera palabra, todo en minuscula (o siglas genericas): es una frase.
+    rest = [w for w in words[1:] if w.upper() not in _GENERIC_ACRONYMS]
+    if all(not w[0].isupper() for w in rest):
+        return "frase_generica"
+    return ""
 
 
 def capture_noise_reason(title: str) -> str:
@@ -2342,6 +2421,7 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
         seen_now = datetime.now(timezone.utc)
         keys_this_run: set[str] = set()
         repeated = 0
+        not_a_name = 0
         for data in findings_data:
             row = data["title"]
             # La huella se calcula sobre la fila original: estable entre corridas
@@ -2377,6 +2457,11 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
                     "summary": structured_summary(parsed, source.title)[:1000],
                     "raw_content": (ROW_PREFIX + row + chr(10) + (data.get("raw_content") or ""))[:5000],
                 }
+            # D-03: solo entra lo que nombra un producto o una molecula, tambien si
+            # lo propuso la IA. Las filas de pipeline ya traen el nombre de su celda.
+            if not parsed and name_noise_reason(signal_dedup.signal_name(data)):
+                not_a_name += 1
+                continue
             key = signal_dedup.name_key(signal_dedup.signal_name(data))
             keep = by_name.get(key) if key else None
             if keep is not None:
@@ -2457,6 +2542,8 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
         elapsed = int((time.perf_counter() - started) * 1000)
         relinked_note = f" {relinked} con enlace corregido a la página exacta." if relinked else ""
         dedup_note = f" {repeated} ya estaban capturados (se anotó la nueva fecha)." if repeated else ""
+        if not_a_name:
+            dedup_note += f" {not_a_name} sin nombre de producto o molécula no entraron."
         if dedup_state["removed"]:
             dedup_note += f" {dedup_state['removed']} repetidos de capturas anteriores se juntaron."
         log.message = f"{len(findings_data)} items detectados, {new_count} nuevos.{dedup_note}{relinked_note}{visited}{fallback_note} {elapsed} ms."

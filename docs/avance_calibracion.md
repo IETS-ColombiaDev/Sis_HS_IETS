@@ -6,8 +6,8 @@ Una tarea por rama y por PR hacia `develop`. Estados: Pendiente, En curso, En re
 | ID | Tarea | Estado | Rama o PR | Fecha | Nota |
 |---|---|---|---|---|---|
 | D-01 | Protección de ramas y release v7.34.2 | En espera | | 16/12/2026 | Carlos pidió no hacerlo todavía |
-| D-02 | Desduplicar señales dentro de la misma fuente | En revisión | `fix/dedup-misma-fuente` | 16/12/2026 | v7.35.1. 14 pruebas con Abbott, Amgen, AstraZeneca, GE, Gilead y J&J |
-| D-03 | Filtrar para que solo pasen nombres de producto o molécula | Pendiente | | | |
+| D-02 | Desduplicar señales dentro de la misma fuente | Terminada | PR #93 | 16/12/2026 | v7.35.1. Falta confirmarlo en una corrida real |
+| D-03 | Filtrar para que solo pasen nombres de producto o molécula | En revisión | `fix/filtro-nombres-producto` | 16/12/2026 | v7.35.2. El criterio se mide en la segunda muestra (D-15) |
 | D-04 | Leer tablas, listados, PDF, XML y páginas con JavaScript | Pendiente | | | El backend no ejecuta JavaScript hoy |
 | D-05 | Guardado de fuentes con suscripción | Terminada | PR #89 (Valery) | 13/12/2026 | Falta la validación manual de Lorena |
 | D-06 | Cruce con la base de registros INVIMA | Pendiente | | | Falta la ruta de la base de Juan Páez |
@@ -26,3 +26,7 @@ Una tarea por rama y por PR hacia `develop`. Estados: Pendiente, En curso, En re
 - **16/12/2026.** D-02: la señal se identifica por su nombre normalizado y su fuente (incluidos los otros enlaces de la
   misma organización). Una repetición actualiza la fecha de la última captura en vez de crear otra señal, y los
   repetidos que ya existían se juntan en la siguiente captura de cada fuente, sin tocar lo que el equipo ya trabajó.
+- **16/12/2026.** D-02 fusionado en `develop` (PR #93).
+- **16/12/2026.** D-03: el nombre de cada señal pasa un filtro antes de guardarse, también cuando lo propone la IA.
+  Pasan los 37 nombres de producto o molécula del piloto y se retienen las frases de categoría, los marcos y
+  colecciones y lo que no es salud. Depurar ruido aplica el mismo criterio a lo que ya está en la bandeja.
