@@ -2129,3 +2129,23 @@ IA no pasaba por `rules_gate`, así que esas frases llegaban a la bandeja.
   pasan, porque no son un nombre. Los conectores API no cambian.
 - `tests/test_filtro_nombres_producto.py`: 42 nombres que pasan (37 del piloto y 5 de otras fuentes), 8 frases que no, la captura con IA y
   Depurar ruido.
+
+## 7.36.0: calibración del piloto en la IA de clasificación (D-09)
+
+Origen: piloto de 45 señales (semilla 2000). El sistema acertó el clúster el 91 % de las veces pero solo lo sugirió en
+21 señales; la tipología, 53 %; la condición, 35 %, y nunca marcó «Ninguna» (27 Emergente, 18 Nueva).
+
+- `app/calibration_set.py` (nuevo) y `app/data/calibracion/calibracion_eh_v1.json`: lee el archivo de calibración y
+  arma el bloque del prompt con reglas, catálogos y ejemplos resueltos. Los completos van enteros; de los parciales,
+  solo los campos que no son null; los excluidos no se usan.
+- `intelligence.DEFAULTS["calibration_file"]` (Configuración › Inteligencia): archivo de `app/data/calibracion/` o
+  ruta completa. Vacío = sin calibración. Pasar a la v2 es cambiar este valor.
+- `intelligence._ask_ai`: la instrucción sugerida del piloto va antes del prompt de sistema; el bloque de calibración,
+  antes de la consulta. La respuesta pide `sirve`, `motivo_descarte`, `condicion` (incluida `ninguna`), `regla` y
+  `justificacion`; `suggest` los devuelve (`serves`, `discard_reason`, `rule`, `justification`,
+  `calibration_version`). Si la IA concluye `ninguna`, manda sobre la propuesta de reglas (R-04).
+- Condición `ninguna` en `methodology.CONDITIONS`, el esquema de actualización y la interfaz (Bandeja, sugerencia).
+- `classification.suggest_condition` ya no usa el horizonte: sin aprobación ni ensayo en el texto devuelve vacío.
+  Era el origen de las 45 condiciones por defecto del piloto.
+- `tests/test_calibracion_ia.py`: 12 pruebas (carga del JSON, armado del prompt, parciales, excluidos, parámetro de
+  versión, respuesta con regla y justificación, condición sin valor por defecto, «Ninguna» en la edición).

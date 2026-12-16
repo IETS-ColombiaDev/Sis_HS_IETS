@@ -501,6 +501,33 @@ export default function IntelligencePanel({ toast }) {
         <p style={{ fontSize: 13, color: "#475569", marginTop: 0 }}>
           {t("El prompt de la captura de señales está en la pestaña Prompts de vigilancia. Estos son los de la clasificación y la analítica.")}
         </p>
+        <div data-testid="intel-calibration-file">
+          <Select
+            id="intel-calibration_file"
+            label={t("Calibración del piloto")}
+            help={
+              data.calibration_set?.loaded
+                ? t("Versión {v}: {r} reglas, {e} ejemplos completos y {p} parciales en la consulta. Los {x} excluidos no se usan.", {
+                    v: data.calibration_set.version,
+                    r: data.calibration_set.rules,
+                    e: data.calibration_set.examples,
+                    p: data.calibration_set.partial_examples,
+                    x: data.calibration_set.excluded,
+                  })
+                : t("Sin calibración: la IA solo ve los ejemplos parecidos del equipo.")
+            }
+            disabled={!canManage}
+            value={form.calibration_file || ""}
+            onChange={(e) => set("calibration_file", e.target.value)}
+          >
+            <option value="">{t("Sin calibración")}</option>
+            {(data.calibration_set?.available || []).map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </div>
         {PROMPTS.map((p) => (
           <div key={p.key}>
             <Textarea

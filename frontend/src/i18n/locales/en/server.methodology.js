@@ -29,6 +29,8 @@ export default {
     "Emerging - in advanced clinical phases (II or III), before approval",
   "Nueva - aprobada en agencia de referencia hace 12 meses o menos, sin adopción en el SGSSS":
     "New - approved by a reference agency 12 months ago or less, not yet adopted in the SGSSS",
+  "Ninguna - ya está en Colombia (registro sanitario INVIMA o uso documentado)":
+    "None - already in Colombia (INVIMA health registration or documented use)",
 
   // Motivos de exclusión
   "Ya disponible en el país con registro sanitario vigente":
