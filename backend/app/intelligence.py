@@ -38,6 +38,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from . import settings_store
+from .methodology import CONDITIONS
 from .models import AuditLog, Cluster, Finding, SignalKnowledge, Source, Technology, TechType
 
 log = logging.getLogger(__name__)
@@ -72,7 +73,7 @@ Propuesta de las reglas del catalogo: {rules}
 Propuesta por parecido con lo ya clasificado: {learned}
 
 Devuelve SOLO este JSON:
-{"cluster": "nombre exacto del catalogo o vacio", "tipologia": "nombre exacto del catalogo o vacio", "condicion": "emergente|nueva|vacio", "confianza": 0-100, "motivo": "una frase con la evidencia del texto o de los ejemplos"}"""
+{"sirve": "Si|Nueva indicacion|No|Falta informacion en la URL", "motivo_descarte": "motivo del catalogo si no sirve, o vacio", "cluster": "nombre exacto del catalogo o vacio", "tipologia": "nombre exacto del catalogo o vacio", "condicion": "emergente|nueva|ninguna|vacio", "confianza": 0-100, "regla": "id de la regla aplicada (por ejemplo R-04) o vacio", "justificacion": "una o dos frases que citan la regla y la evidencia", "motivo": "una frase con la evidencia del texto o de los ejemplos"}"""
 
 ANALYTICS_SYSTEM_PROMPT = (
     "Eres analista del escaneo de horizonte del IETS (Colombia). Redactas una lectura ejecutiva de los "
@@ -107,6 +108,9 @@ DEFAULTS: dict = {
     # Prompts (vacio = el de fabrica)
     "classify_system": "",
     "classify_user": "",
+    # Calibracion del piloto (D-09): archivo de app/data/calibracion/ o ruta completa.
+    # Vacio = sin calibracion. Pasar a la v2 es cambiar este valor, sin tocar codigo.
+    "calibration_file": "calibracion_eh_v1.json",
     "analytics_system": "",
     "analytics_user": "",
 }
@@ -152,6 +156,8 @@ def normalize_config(data: dict | None) -> dict:
             out[key] = value if value in AI_MODES else DEFAULTS[key]
         elif key in _TEXT:
             out[key] = str(value or "").strip()[:8000]
+        elif key == "calibration_file":
+            out[key] = str(value or "").strip()[:500]
         else:
             try:
                 number = float(value)
@@ -686,6 +692,9 @@ def _ask_ai(db: Session, tech: Technology, text: str, cfg: dict, examples: list[
         for e in examples[: int(cfg["examples_in_prompt"])]
     ]
     p = prompts(cfg)
+    from . import calibration_set
+
+    calibration = calibration_set.load(cfg.get("calibration_file") or "")
     prompt = fill(
         p["classify_user"],
         signal=text[:1800],
@@ -696,8 +705,14 @@ def _ask_ai(db: Session, tech: Technology, text: str, cfg: dict, examples: list[
         learned=f"cluster={clusters.get(learn['cluster_id'], 'ninguno')} (confianza {int(learn['cluster_confidence'] * 100)}%), "
                 f"tipologia={types.get(learn['tech_type_id'], 'ninguna')} (confianza {int(learn['tech_type_confidence'] * 100)}%)",
     )
+    system = p["classify_system"]
+    if calibration:
+        # La instruccion del piloto va primero; las reglas, catalogos y ejemplos
+        # resueltos, antes de la senal. Los ejemplos parecidos del equipo siguen.
+        system = f"{calibration_set.instruction(calibration)}\n\n{system}".strip()
+        prompt = f"{calibration_set.prompt_block(calibration)}\n\n{prompt}"
     try:
-        answer, model = ai_service.generate(prompt, system=p["classify_system"], temperature=0.1, max_tokens=400, timeout=45, purpose="scan")
+        answer, model = ai_service.generate(prompt, system=system, temperature=0.1, max_tokens=700, timeout=45, purpose="scan")
     except Exception as exc:  # noqa: BLE001
         log.warning("Clasificacion con IA: %s", exc)
         return {}
@@ -713,12 +728,18 @@ def _ask_ai(db: Session, tech: Technology, text: str, cfg: dict, examples: list[
     except (TypeError, ValueError):
         confidence = 0.0
     condition = fold(str(data.get("condicion") or "")).strip()
+    justification = str(data.get("justificacion") or "").strip()[:400]
     return {
         "cluster_id": _match_name(data.get("cluster"), active_clusters),
         "tech_type_id": _match_name(data.get("tipologia"), active_types),
-        "condition": condition if condition in ("emergente", "nueva") else "",
+        "condition": condition if condition in CONDITIONS else "",
         "confidence": round(confidence, 3),
-        "reason": str(data.get("motivo") or "").strip()[:400],
+        "reason": justification or str(data.get("motivo") or "").strip()[:400],
+        "serves": str(data.get("sirve") or "").strip()[:60],
+        "discard_reason": str(data.get("motivo_descarte") or "").strip()[:200],
+        "rule": str(data.get("regla") or "").strip()[:40],
+        "justification": justification,
+        "calibration_version": str(calibration.get("version") or "") if calibration else "",
         "model": model or "",
     }
 
@@ -784,7 +805,8 @@ def suggest(db: Session, tech: Technology, *, use_ai: bool | None = None, record
             tech_type = {"value": ai["tech_type_id"],
                          "confidence": round(min(0.99, max(ai["confidence"], tech_type["confidence"]) + (0.1 if agrees else 0)), 3),
                          "method": "ia_confirma" if agrees else "ia", "reason": ai["reason"] or tech_type["reason"]}
-        condition = condition or ai.get("condition", "")
+        # R-04: si la IA concluye que la tecnologia ya esta en Colombia, Ninguna manda.
+        condition = "ninguna" if ai.get("condition") == "ninguna" else (condition or ai.get("condition", ""))
 
     out = {
         "cluster_id": cluster["value"],
@@ -802,6 +824,12 @@ def suggest(db: Session, tech: Technology, *, use_ai: bool | None = None, record
         "discard_hint": discard_hint,
         "ai_used": bool(ai),
         "ai_model": ai.get("model", ""),
+        # D-09: lo que la IA concluye con la calibracion del piloto.
+        "serves": ai.get("serves", ""),
+        "discard_reason": ai.get("discard_reason", ""),
+        "rule": ai.get("rule", ""),
+        "justification": ai.get("justification", ""),
+        "calibration_version": ai.get("calibration_version", ""),
         "learning": bool(learn["neighbors"]),
         "min_confidence": int(round(cfg["min_confidence"] * 100)),
     }

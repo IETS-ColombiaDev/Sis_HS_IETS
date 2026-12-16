@@ -41,7 +41,7 @@ import useContentTranslation from "../i18n/useContentTranslation";
 const PAGE_SIZE = 100;
 const RELIABILITY_LABEL = { confiable: t("Confiable"), verificar: t("Verificar"), baja: t("Baja confiabilidad") };
 // Etiqueta de la condición; el valor (`emergente`, `nueva`) es el que viaja al servidor.
-const CONDITION_NAME = { emergente: t("emergente"), nueva: t("nueva") };
+const CONDITION_NAME = { emergente: t("emergente"), nueva: t("nueva"), ninguna: t("ninguna") };
 
 /** Datos de producto bajo el nombre de la senal (RF-003): forma, concentracion, marca, modelo. */
 function ProductFacts({ item }) {

@@ -1007,7 +1007,7 @@ class TechnologyUpdate(BaseModel):
     nct_ids: list[str] | None = None
     cluster_id: int | None = None
     tech_type_id: int | None = None
-    condition: str | None = Field(None, pattern="^(emergente|nueva)?$")
+    condition: str | None = Field(None, pattern="^(emergente|nueva|ninguna)?$")
     atc_code: str | None = None
     icd10_codes: list[str] | None = None
     development_phase: str | None = None

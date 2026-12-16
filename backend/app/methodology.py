@@ -63,11 +63,15 @@ TECHNOLOGY_STATUS_LABELS = {
     "publicada": "Publicada",
 }
 
-CONDITIONS = ("emergente", "nueva")
+# "ninguna" (regla R-04 del piloto, 14/12/2026): la tecnologia ya esta en Colombia
+# (registro sanitario INVIMA o uso documentado). Una senal con esta condicion no
+# sirve, salvo que sea una nueva indicacion.
+CONDITIONS = ("emergente", "nueva", "ninguna")
 
 CONDITION_LABELS = {
     "emergente": "Emergente - en fases clínicas avanzadas (II o III), previa a aprobación",
     "nueva": "Nueva - aprobada en agencia de referencia hace 12 meses o menos, sin adopción en el SGSSS",
+    "ninguna": "Ninguna - ya está en Colombia (registro sanitario INVIMA o uso documentado)",
 }
 
 # Motivos de exclusion tipificados (RF10 / RF12); inmutables una vez aplicados.

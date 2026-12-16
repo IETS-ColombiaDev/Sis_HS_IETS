@@ -381,7 +381,7 @@ export default {
     "There is no active cycle. Create a cycle before assigning signals.",
   "El ciclo está cerrado y no admite asignaciones.": "The cycle is closed and does not accept assignments.",
   "El ciclo histórico no admite asignaciones.": "The historical cycle does not accept assignments.",
-  "Condición inválida: use 'emergente' o 'nueva'.": "Invalid condition: use 'emergente' or 'nueva'.",
+  "Condición inválida: use 'emergente', 'nueva' o 'ninguna'.": "Invalid condition: use 'emergente', 'nueva' or 'ninguna'.",
   "Clúster inexistente.": "The cluster does not exist.",
   "Tipología inexistente.": "The technology type does not exist.",
   "El ciclo está congelado.": "The cycle is frozen.",

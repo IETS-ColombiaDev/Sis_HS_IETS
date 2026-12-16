@@ -1,0 +1,608 @@
+{
+  "version": "v1",
+  "fecha": "2026-12-16",
+  "origen": "Piloto de 45 señales de la Bandeja de entrada (semilla 2000), consenso de Diana Segura y Lorena Merchán y decisiones del 15/12/2026.",
+  "uso": {
+    "ejemplos": "Etiquetas completas; se pueden usar como ejemplos (few-shot) en el prompt.",
+    "ejemplos_parciales": "Usar solo los campos que no son null.",
+    "excluidos": "No usar hasta que se cierren.",
+    "advertencia": "Estas 45 señales no sirven para medir la mejora del sistema; la segunda prueba debe usar una muestra nueva con otra semilla."
+  },
+  "instruccion_sugerida_para_el_prompt": "Eres el clasificador de señales del Sistema de Escaneo de Horizonte del IETS. Para cada señal decides: (1) si sirve como señal (Sí, Nueva indicación o No) y, si no sirve, el motivo de descarte del catálogo; (2) el clúster, (3) la tipología y (4) la condición (Emergente, Nueva o Ninguna). Usa solo la información de la URL de la señal (R-01). Aplica las reglas en este orden: primero las que llevan a descarte (R-06, R-07, R-08, R-13), luego la condición (R-02, R-03, R-04) y al final clúster y tipología. Si la tecnología tiene registro sanitario INVIMA, la condición es Ninguna y la señal se descarta como Tecnología no nueva. Nunca marques Emergente o Nueva por defecto: si la URL no permite decidir, responde 'Falta información en la URL'. Las reglas con estado 'Propuesta' se aplican como sugerencia y se indican en la justificación. Responde siempre con una justificación de una o dos frases que cite la regla aplicada.",
+  "catalogos": {
+    "Sirve": [
+      "Sí",
+      "Nueva indicación",
+      "No"
+    ],
+    "Motivo de descarte": [
+      "Tecnología no nueva",
+      "No corresponde a tecnología en salud",
+      "Información insuficiente (código sin nombre)",
+      "Contenido general sin tecnología específica",
+      "Intervención o programa, no tecnología",
+      "Alerta o aviso de seguridad, no novedad",
+      "Duplicado",
+      "Enlace no lleva a la señal"
+    ],
+    "Clúster": [
+      "Cancer",
+      "Covid-19 y otras infecciosas emergentes",
+      "Enfermedades de alto costo",
+      "Enfermedades huerfanas o raras",
+      "Enfermedades prevalentes",
+      "Otras categorias sanitarias prioritarias",
+      "Transversal (propuesta)",
+      "No aplica"
+    ],
+    "Tipología": [
+      "Algoritmos y sistemas de inteligencia artificial",
+      "Dispositivos medicos",
+      "Equipos y reactivos de diagnostico in vitro",
+      "Medicamento quimico o biologico",
+      "Procedimientos quirurgicos y nuevas tecnicas clinicas",
+      "Salud digital",
+      "Terapias avanzadas y genicas",
+      "No aplica"
+    ],
+    "Condición": [
+      "Emergente",
+      "Nueva",
+      "Ninguna",
+      "No aplica"
+    ]
+  },
+  "reglas": [
+    {
+      "id": "R-01",
+      "campo": "Todos",
+      "regla": "Se evalúa solo con la información de la URL de la señal, sin buscar en la web ni en INVIMA. Si al abrir el enlace la información no alcanza para decidir, se anota \"Falta información en la URL\".",
+      "estado": "Acordada"
+    },
+    {
+      "id": "R-02",
+      "campo": "Condición",
+      "regla": "Emergente: la tecnología está en ensayo clínico y no tiene aprobación de la FDA ni de la EMA.",
+      "estado": "Acordada"
+    },
+    {
+      "id": "R-03",
+      "campo": "Condición",
+      "regla": "Nueva: aprobada por una agencia de referencia, pero todavía no está en Colombia.",
+      "estado": "Acordada"
+    },
+    {
+      "id": "R-04",
+      "campo": "Condición",
+      "regla": "Ninguna: la tecnología ya está en Colombia (registro sanitario INVIMA o uso documentado).",
+      "estado": "Acordada"
+    },
+    {
+      "id": "R-05",
+      "campo": "Enlace",
+      "regla": "Parcial: la fuente abre, pero hay que dar un clic más o la tecnología está en otra página del listado.",
+      "estado": "Acordada"
+    },
+    {
+      "id": "R-06",
+      "campo": "Sirve",
+      "regla": "La URL debe tener información de tecnologías en salud (dispositivos médicos o medicamentos).",
+      "estado": "Propuesta"
+    },
+    {
+      "id": "R-07",
+      "campo": "Sirve",
+      "regla": "La fuente debe permitir identificar el nombre específico de la tecnología. Se excluyen los estudios de fase II identificados solo con un código.",
+      "estado": "Propuesta"
+    },
+    {
+      "id": "R-08",
+      "campo": "Sirve",
+      "regla": "Si la aprobación es anterior a 2021, la señal no es pertinente por antigüedad.",
+      "estado": "Propuesta"
+    },
+    {
+      "id": "R-09",
+      "campo": "Clúster",
+      "regla": "Enfermedades de alto costo cuando la condición está en la Cuenta de Alto Costo (se aplicó al VIH). Las demás diferencias de clúster las valida un clínico.",
+      "estado": "Propuesta"
+    },
+    {
+      "id": "R-10",
+      "campo": "Tipología",
+      "regla": "Unificar si \"Equipos y reactivos de diagnóstico in vitro\" sigue como tipología propia o queda dentro de Dispositivos médicos, como se decidió en la señal 900 con el borrador de decreto.",
+      "estado": "Por decidir"
+    },
+    {
+      "id": "R-11",
+      "campo": "Tipología",
+      "regla": "Terapias avanzadas y génicas: terapia celular, génica o de ingeniería de tejidos. Anticuerpos monoclonales y moléculas pequeñas van en Medicamento químico o biológico.",
+      "estado": "Propuesta"
+    },
+    {
+      "id": "R-12",
+      "campo": "Sirve",
+      "regla": "Cuando la señal es una familia de tecnologías, se separa en tecnologías individuales antes de evaluarla.",
+      "estado": "Propuesta"
+    },
+    {
+      "id": "R-13",
+      "campo": "Sirve",
+      "regla": "Un ensayo de una tecnología que ya se usa en Colombia (por ejemplo, en una combinación nueva) no es señal.",
+      "estado": "Acordada"
+    },
+    {
+      "id": "R-14",
+      "campo": "Motivo",
+      "regla": "Toda señal descartada lleva un motivo del catálogo (hoja Listas).",
+      "estado": "Propuesta"
+    },
+    {
+      "id": "R-15",
+      "campo": "Clúster",
+      "regla": "Definir qué se hace cuando la tecnología aplica a varias condiciones: opción \"Transversal\" o elegir la principal.",
+      "estado": "Por decidir"
+    },
+    {
+      "id": "R-16",
+      "campo": "Condición",
+      "regla": "Diferenciar \"Nueva indicación\" (tecnología conocida con indicación nueva) de duplicado.",
+      "estado": "Por decidir"
+    }
+  ],
+  "linea_base_piloto": {
+    "acierto_cluster": "91 % cuando sugiere, pero sugiere en 21 de 45 señales",
+    "acierto_tipologia": "53 %",
+    "acierto_condicion": "35 %; nunca asigna Ninguna",
+    "kappa_sirve_entre_evaluadoras": 0.37,
+    "meta": "kappa de 0,6 o más por campo y 90 % de acuerdo en la categoría final"
+  },
+  "ejemplos": [
+    {
+      "id": 9,
+      "senal": "Glucerna",
+      "fuente": "Abbott - Información de tecnologias Innovadoras",
+      "url": "https://www.abbott.com/en-us/products-solutions/nutrition#:~:text=Many%20Glucerna%20shakes%20contain%20CARBSTEADY%2C%20unique%20blends%20of%20low%2Dglycemic%20carbohydrates",
+      "sirve": "No",
+      "motivo_descarte": "No corresponde a tecnología en salud",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "Ninguna",
+      "justificacion": "Alimento para propósitos especiales; no es una tecnología en salud nueva."
+    },
+    {
+      "id": 101,
+      "senal": "Sevoflurano",
+      "fuente": "Baxter - Página principal",
+      "url": "https://www.baxter.com/about-baxter/our-evolution#:~:text=Sevoflurane%20%28an%20inhaled%20anesthetic%20used%20in%20surgery",
+      "sirve": "No",
+      "motivo_descarte": "Tecnología no nueva",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "Ninguna",
+      "justificacion": "Anestésico de uso amplio en Colombia; la página es la historia de la empresa."
+    },
+    {
+      "id": 169,
+      "senal": "Cyclophosphamide",
+      "fuente": "Clinical Trials.gov / NIH National Library of Medicine - Registro de ensayos Clinicos",
+      "url": "https://clinicaltrials.gov/study/NCT07524530#:~:text=Cyclophosphamide",
+      "sirve": "No",
+      "motivo_descarte": "Tecnología no nueva",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "Ninguna",
+      "justificacion": "Ensayo de un medicamento que ya se usa en Colombia, probado en combinación; no es tecnología nueva (R-13)."
+    },
+    {
+      "id": 333,
+      "senal": "PRUCALOPRIDE",
+      "fuente": "FDA - Food and Drug Administration - accessdata.fda.gov (enlace 1)",
+      "url": "https://www.accessdata.fda.gov/scripts/cder/daf/index.cfm?event=overview.process&ApplNo=218492#:~:text=PRUCALOPRIDE",
+      "sirve": "No",
+      "motivo_descarte": "Tecnología no nueva",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "Ninguna",
+      "justificacion": "Principio activo ya autorizado; el enlace es un buscador general, no una aprobación nueva."
+    },
+    {
+      "id": 615,
+      "senal": "Imperial Regulatory Readiness Level (RRL) framework",
+      "fuente": "BMJ - Literatura cientifica especializada (articulos… (ID 140)",
+      "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTE0zdGt0VWNSS3NMQ3ZVMjR0b2NsSWcxc3U5YVdsOTB4eURuSUxsRTNxUnpLUUxVakVSaDRHVHZlSlljZkUzNlJOYXpiRUY2RUViN0NseUpZN1JEdGpxV2I2RW5mS1duZ0swcTAyelNXYmY2Q0NMcVF6RTROdnBDQQ?oc=5",
+      "sirve": "No",
+      "motivo_descarte": "No corresponde a tecnología en salud",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "Ninguna",
+      "justificacion": "Marco de madurez regulatoria; no es una tecnología."
+    },
+    {
+      "id": 754,
+      "senal": "AZD9574",
+      "fuente": "AstraZeneca - Listado de medicamentos",
+      "url": "https://www.astrazeneca.com/our-therapy-areas/pipeline.html#:~:text=AZD9574%20%2D%20Phase%20II%20Close,under%20investigation%3A%20advanced%20solid%20malignancies",
+      "sirve": "No",
+      "motivo_descarte": "Información insuficiente (código sin nombre)",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "Emergente",
+      "justificacion": "Fase II identificada solo con un código; no permite buscar más información (R-07)."
+    },
+    {
+      "id": 888,
+      "senal": "Blood Product Questionnaire Module v2.0.0",
+      "fuente": "FDA - Food and Drug Administration - Aprobaciones de solicitudes de dispositivos biologicos 2026",
+      "url": "https://www.fda.gov/vaccines-blood-biologics/development-approval-process-cber/2026-biological-device-application-approvals#:~:text=The%20Blood%20Product%20Questionnaire%20Module,blood%20establishment%20collection%20facilities%E2%80%99%20creation",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": "Otras categorias sanitarias prioritarias",
+      "tipologia": "Salud digital",
+      "condicion": "Nueva",
+      "justificacion": "Software para servicios transfusionales aprobado por la FDA; no se encontró uso en Colombia (R-03)."
+    },
+    {
+      "id": 900,
+      "senal": "OraQuick ADVANCE Rapid HIV-1/2 Antibody Test",
+      "fuente": "FDA - Food and Drug Administration - Autorizaciones previas para dispositivos humanitarios",
+      "url": "https://www.fda.gov/vaccines-blood-biologics/approved-blood-products/oraquick-advance-rapid-hiv-12-antibody-test#:~:text=Added%20labeling%20claim%20for%20the,the%20name%20of%20the%20device",
+      "sirve": "No",
+      "motivo_descarte": "Tecnología no nueva",
+      "cluster": "Enfermedades de alto costo",
+      "tipologia": "Dispositivos medicos",
+      "condicion": "Ninguna",
+      "justificacion": "Aprobado en 2004 y con registro en Colombia (R-04, R-08). El VIH está en la Cuenta de Alto Costo (R-09)."
+    },
+    {
+      "id": 921,
+      "senal": "Amplatzer Amulet Left Atrial Appendage Occluder",
+      "fuente": "FDA - Food and Drug Administration - Dispositivos aprobados de tecnologias aprobadas dirigidas a…",
+      "url": "https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfPMA/pma_pas.cfm#:~:text=P200049%20ABBOTT%20MEDICAL%20Amplatzer%E2%84%A2%20Amulet%E2%84%A2,Atrial%20Appendage%20Occluder%20Cardiovascular%2008%2F14%2F2021",
+      "sirve": "No",
+      "motivo_descarte": "Tecnología no nueva",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "Ninguna",
+      "justificacion": "Aprobado por la FDA en 2016 y con registro INVIMA (R-04, R-08)."
+    },
+    {
+      "id": 998,
+      "senal": "Voluson E6",
+      "fuente": "GE HealthCare - Portafolio de productos",
+      "url": "https://latam.gehealthcare.com/#:~:text=Desde%20magn%C3%ADficas%20im%C3%A1genes%202D%20hasta,de%20im%C3%A1genes%203D%20%2F%204D",
+      "sirve": "No",
+      "motivo_descarte": "Tecnología no nueva",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "Ninguna",
+      "justificacion": "Página de portafolio; ecógrafo que ya se usa en Colombia."
+    },
+    {
+      "id": 1070,
+      "senal": "Emerging medical technologies",
+      "fuente": "IEEE Xplore (Institute of Electrical and Electronics Engineers o Instituto de Ingenieros Eléctricos y Electrónicos) - Base de datos tecnologías que todavía pueden estar en una…",
+      "url": "https://ieeexplore.ieee.org/document/536297#:~:text=Medical%20technology%20has%20advanced%20at,during%20the%20last%20fifty%20years",
+      "sirve": "No",
+      "motivo_descarte": "Contenido general sin tecnología específica",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "No aplica",
+      "justificacion": "Artículo general sobre tecnologías emergentes, sin una tecnología específica."
+    },
+    {
+      "id": 1166,
+      "senal": "Quality Authentication System on Children's Favorite Food",
+      "fuente": "MFDS - Ministry of Food and Drug Safety - Se genera un informe anual en PDF en donde muestran las…",
+      "url": "https://www.mfds.go.kr/eng/wpge/m_13/de011004l001.do#:~:text=MFDS%20also%20operates%20the%20%27Quality,and%20nutritious%20children%27s%20favorite%20foods",
+      "sirve": "No",
+      "motivo_descarte": "No corresponde a tecnología en salud",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "No aplica",
+      "justificacion": "Programa de calidad de alimentos; no es una tecnología en salud."
+    },
+    {
+      "id": 1172,
+      "senal": "DC-90",
+      "fuente": "Mindray - Portafolio de productos",
+      "url": "https://www.mindray.com/na/news-and-events/blog/the-best-ultrasound-technology-school-in-texas-is-using-mindray-ultrasound-solutions#:~:text=We%20have%20four%20Mindray%20ultrasound,two%20DC%2D8s%20and%20two%20DC%2D90s",
+      "sirve": "No",
+      "motivo_descarte": "Tecnología no nueva",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "Ninguna",
+      "justificacion": "Nota de 2021 sobre una colaboración; equipo que ya se usa en Colombia."
+    },
+    {
+      "id": 1260,
+      "senal": "Colección SEP de PATENTSCOPE con datos ETSI Family Extension",
+      "fuente": "PATENTSCOPE- OMPI Organización mundial de la propiedad intelectual - Base de datos de patentes",
+      "url": "https://www.wipo.int/es/web/patentscope/w/news/2026/patentscope-broadens-its-sep-coverage-with-the-addition-of-etsi-family-extension-data#:~:text=This%20enhancement%20increases%20the%20number,206%2C000%20to%20more%20than%20450%2C000",
+      "sirve": "No",
+      "motivo_descarte": "No corresponde a tecnología en salud",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "No aplica",
+      "justificacion": "Noticia sobre la cobertura de una base de patentes; no es una tecnología."
+    },
+    {
+      "id": 1377,
+      "senal": "Dual-Energy Computed Tomography in the Emergency Department for Body Imaging Applications: An Update.",
+      "fuente": "PubMed / NLM- NIH - Librería Nacional de medicina",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/43045290/",
+      "sirve": "No",
+      "motivo_descarte": "Tecnología no nueva",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "Ninguna",
+      "justificacion": "Actualización científica de una técnica de uso rutinario; no identifica una tecnología nueva."
+    },
+    {
+      "id": 1600,
+      "senal": "Task-oriented resistance exercise",
+      "fuente": "Clinical Trials.gov / NIH National Library of Medicine - Registro de ensayos Clinicos",
+      "url": "https://clinicaltrials.gov/study/NCT07125378#:~:text=Task%2Doriented%20resistance%20exercise",
+      "sirve": "No",
+      "motivo_descarte": "Intervención o programa, no tecnología",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "No aplica",
+      "justificacion": "Programa de ejercicio; es una intervención, no una tecnología."
+    },
+    {
+      "id": 1788,
+      "senal": "Atom5",
+      "fuente": "ISRCTN The UK\"s Clinical Study Register - Registro de ensayos Clinicos",
+      "url": "https://www.isrctn.com/pdf/ISRCTN15674970#:~:text=report%20symptoms%2C%20quality%20of%20life,web%20browser%20or%20by%20telephone",
+      "sirve": "No",
+      "motivo_descarte": "No corresponde a tecnología en salud",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "No aplica",
+      "justificacion": "Protocolo de seguimiento de pacientes con COVID de 2021; no corresponde a una tecnología."
+    },
+    {
+      "id": 1832,
+      "senal": "LigaSure RAS",
+      "fuente": "Medtronic - Información de innovación tecnologica",
+      "url": "https://news.medtronic.com/press-releases?keywords=launch#:~:text=Company%20also%20announces%20510%28k%29%20pending,on%20the%20Hugo%20RAS%20system",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": "Otras categorias sanitarias prioritarias",
+      "tipologia": "Dispositivos medicos",
+      "condicion": "Nueva",
+      "justificacion": "Instrumento para cirugía robótica mencionado en la noticia de Hugo RAS; sin registro sanitario en Colombia."
+    },
+    {
+      "id": 2069,
+      "senal": "Stealth AXiS Surgical System",
+      "fuente": "Swissmedic - Invesigaciones Clinicas con dispositivos médicos",
+      "url": "https://fsca.swissmedic.ch/mep/api/publications/Vk_20260902_048/documents/3#:~:text=may%20impact%20the%20Medtronic%20optical,the%20Stealth%20AXiS%20Surgical%20System",
+      "sirve": "No",
+      "motivo_descarte": "Alerta o aviso de seguridad, no novedad",
+      "cluster": "No aplica",
+      "tipologia": "No aplica",
+      "condicion": "No aplica",
+      "justificacion": "Alerta de seguridad de otra tecnología; no es una señal de novedad."
+    }
+  ],
+  "ejemplos_parciales": [
+    {
+      "id": 360,
+      "senal": "CadAI-B Dx",
+      "fuente": "FDA - Food and Drug Administration - accessdata.fda.gov (enlace 1)",
+      "url": "https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfPMN/pmn.cfm?ID=K263749#:~:text=CadAI%2DB%20Dx",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": "Cancer",
+      "tipologia": "Salud digital",
+      "condicion": null
+    },
+    {
+      "id": 584,
+      "senal": "lemiretprocel",
+      "fuente": "Bayer - Listado de medicamentos",
+      "url": "https://news.google.com/rss/articles/CBMimwJBVV95cUxNNjM2S2NYTzhpTzhUa3N5LUdMOWlmNXlEclRocWZfVU1BNXBvY3M3TWhSbnVSeVVPT29IRktMOHp2REdDVWUtZk53NVVSQ1I2OXpqdWJFU09pY1NwT29rTkw5SzY5TTR2d0t1SlQwQmJZV0Y3aURIajVVbzRtWV9zQUwwUlpDbVQ3aW1KMXNTTWxVeG1UT1BMaDNqdElUR25WYkNROGxUSm9Lc2tFVm54VktBME1TNlVoQm9LSm5Ndm5vcHUyVDlPUEkwckltamczWVlsRUpkbG9kQVJMXzFlbko5b0lRb21zbThkdTgzS0pPelpETkNqQUZxUWJJTDkyVTdpQktubUNQZDRzbm1COV9LUTB3Uk1TUllF?oc=5",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": "Enfermedades huerfanas o raras",
+      "tipologia": "Terapias avanzadas y genicas",
+      "condicion": null
+    },
+    {
+      "id": 642,
+      "senal": "Pirtobrutinib",
+      "fuente": "Clinical Trials.gov / NIH National Library of Medicine - Registro de ensayos Clinicos",
+      "url": "https://clinicaltrials.gov/study/NCT04965493#:~:text=Pirtobrutinib",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": "Cancer",
+      "tipologia": null,
+      "condicion": null
+    },
+    {
+      "id": 933,
+      "senal": "Hernexeos",
+      "fuente": "FDA - Food and Drug Administration - Link acceso a listado de DM",
+      "url": "https://www.fda.gov/news-events/press-announcements/fda-grants-second-approval-under-national-priority-voucher-pilot-program#:~:text=Hernexeos%20is%20now%20approved%20for,NSCLC%20whose%20tumors%20have%20HER2",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": "Cancer",
+      "tipologia": null,
+      "condicion": "Nueva"
+    },
+    {
+      "id": 944,
+      "senal": "ECG-AI Pulmonary Hypertension (PH) 12-Lead Algorithm (1020)",
+      "fuente": "FDA - Food and Drug Administration - Link acceso a listado de DM",
+      "url": "https://www.fda.gov/medical-devices/how-study-and-market-your-device/breakthrough-devices-program#:~:text=ANUMANA%2C%20INC.%20%7C%20ECG%2DAI%20PULMONARY,%281020%29%20%7C%20K252360%20%7C%2003%2F28%2F2026",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": null,
+      "tipologia": "Salud digital",
+      "condicion": "Nueva"
+    },
+    {
+      "id": 956,
+      "senal": "HistoSonics Planning Tool",
+      "fuente": "FDA - Food and Drug Administration - Listado de dispositivos medicos con inteligencia artificial",
+      "url": "https://www.fda.gov/medical-devices/software-medical-device-samd/artificial-intelligence-enabled-medical-devices#:~:text=05%2F29%2F2026%20K252947%20HistoSonics%C2%AE%20Planning%20Tool%20HistoSonics%2C%20Inc.%20Radiology",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": "Cancer",
+      "tipologia": "Salud digital",
+      "condicion": null
+    },
+    {
+      "id": 986,
+      "senal": "Head Auto Views",
+      "fuente": "GE HealthCare - Innovación en inteligencia artificial",
+      "url": "https://research.gehealthcare.com/patient-care-pathways/reinventing-radiology-imaging-workflows-with-agentic-ai-jb35459xx/#:~:text=The%20same%20batch%20and%20reformat,adapted%20for%20graphical%20prescription%20tasks",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": null,
+      "tipologia": "Salud digital",
+      "condicion": null
+    },
+    {
+      "id": 1418,
+      "senal": "Sequencing by expansion (SBX)",
+      "fuente": "Roche Diagnostics - y 3. Página principal de innovación (ID 41)",
+      "url": "https://diagnostics.roche.com/global/en/diagnostics-insights/sbx-technology-overview.html#:~:text=Roche%20has%20responded%20to%20the,called%20sequencing%20by%20expansion%20%28SBX",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": null,
+      "tipologia": null,
+      "condicion": null
+    },
+    {
+      "id": 1831,
+      "senal": "Hugo RAS",
+      "fuente": "Medtronic - Información de innovación tecnologica",
+      "url": "https://news.medtronic.com/#:~:text=An%20expanded%20U.S.%20510%28k%29%20extends,areas%20of%20U.S.%20robotic%20surgery",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": "Otras categorias sanitarias prioritarias",
+      "tipologia": "Dispositivos medicos",
+      "condicion": null
+    },
+    {
+      "id": 1889,
+      "senal": "QiYuan Critical Care Medicine LLM",
+      "fuente": "Mindray - y 3. Informacion de innovación (ID 33)",
+      "url": "https://www.mindray.com/en/innovation#:~:text=Powered%20by%20our%20proprietary%20QiYuan,a%20new%20paradigm%20of%20healthcare",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": null,
+      "tipologia": "Salud digital",
+      "condicion": "Nueva"
+    },
+    {
+      "id": 2006,
+      "senal": "AngioVac",
+      "fuente": "RedETS Red española de agencias de evaluación de tecnologias sanitarias y presatciones del sistema nacional de salud - Listado de tecnologias sanitarias nuevas y emergentes",
+      "url": "https://redets.sanidad.gob.es/TSNE/docs/Listado_Anual_TSNE_2025.pdf",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": null,
+      "tipologia": "Dispositivos medicos",
+      "condicion": "Nueva"
+    },
+    {
+      "id": 2328,
+      "senal": "Lunit INSIGHT MMG",
+      "fuente": "FDA - Food and Drug Administration - Listado de dispositivos medicos con inteligencia artificial",
+      "url": "https://www.fda.gov/medical-devices/software-medical-device-samd/artificial-intelligence-enabled-medical-devices#:~:text=04%2F23%2F2026%20K260320%20Lunit%20INSIGHT%20MMG%20%28v1.1.10%29%20Lunit%2C%20Inc.%20Radiology%20QDQ",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": "Cancer",
+      "tipologia": "Salud digital",
+      "condicion": null
+    },
+    {
+      "id": 2354,
+      "senal": "ViewPoint 6",
+      "fuente": "GE HealthCare - Software y soluciones de IA",
+      "url": "https://www.gehealthcare.com/en-us/products/ultrasound/ultrasound-digital-solutions#:~:text=ViewPoint%E2%84%A2%206%20has%20both%20the,simplified%2C%20standardized%20and%20intelligent%20workflow",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": null,
+      "tipologia": "Salud digital",
+      "condicion": null
+    },
+    {
+      "id": 2724,
+      "senal": "NEO implantable wireless brain-computer interface system",
+      "fuente": "WHO- Plataforma internacional de Registro de Ensayos Clinicos ICTRP - Registro de ensayos clinicos en curso y finalizados, la…",
+      "url": "https://trialsearch.who.int/Trial2.aspx?TrialID=NCT06990412#:~:text=A%20Clinical%20Trial%20to%20Evaluate,Implantable%20Wireless%20Brain%2DComputer%20Interface%28BCI%29System%20NEO",
+      "sirve": "Sí",
+      "motivo_descarte": null,
+      "cluster": null,
+      "tipologia": "Dispositivos medicos",
+      "condicion": null
+    }
+  ],
+  "excluidos": [
+    {
+      "id": 74,
+      "senal": "AZD7003",
+      "motivo": "Una regla acordada contradice la etiqueta; revisar antes de usar"
+    },
+    {
+      "id": 532,
+      "senal": "Biomarker-based brain trauma assessment tests",
+      "motivo": "Falta decidir si sirve"
+    },
+    {
+      "id": 929,
+      "senal": "Alinity m HR HPV",
+      "motivo": "Una regla acordada contradice la etiqueta; revisar antes de usar"
+    },
+    {
+      "id": 1124,
+      "senal": "ENFLONSIA (MK-1654)",
+      "motivo": "Una regla acordada contradice la etiqueta; revisar antes de usar"
+    },
+    {
+      "id": 1381,
+      "senal": "Emerging serological technologies for HTLV diagnosis: from ELISA to multiplex and point-of-care assays.",
+      "motivo": "Falta decidir si sirve"
+    },
+    {
+      "id": 1454,
+      "senal": "Digital Twin of the heart",
+      "motivo": "Falta decidir si sirve"
+    },
+    {
+      "id": 1719,
+      "senal": "Organ Care System Heart",
+      "motivo": "Falta decidir si sirve"
+    },
+    {
+      "id": 1943,
+      "senal": "PF-07261271",
+      "motivo": "Falta decidir si sirve"
+    },
+    {
+      "id": 2145,
+      "senal": "DWH213",
+      "motivo": "Una regla acordada contradice la etiqueta; revisar antes de usar"
+    },
+    {
+      "id": 2178,
+      "senal": "AZD0120",
+      "motivo": "Una regla acordada contradice la etiqueta; revisar antes de usar"
+    },
+    {
+      "id": 2425,
+      "senal": "KardiaMobile",
+      "motivo": "Una regla acordada contradice la etiqueta; revisar antes de usar"
+    },
+    {
+      "id": 2428,
+      "senal": "Symplicity Spyral",
+      "motivo": "Una regla acordada contradice la etiqueta; revisar antes de usar"
+    }
+  ]
+}

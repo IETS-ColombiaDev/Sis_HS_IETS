@@ -691,7 +691,7 @@ def update_technology(
     data = payload.model_dump(exclude_unset=True)
 
     if "condition" in data and data["condition"] and data["condition"] not in CONDITIONS:
-        raise HTTPException(status_code=422, detail="Condición inválida: use 'emergente' o 'nueva'.")
+        raise HTTPException(status_code=422, detail="Condición inválida: use 'emergente', 'nueva' o 'ninguna'.")
     if data.get("cluster_id") and not db.get(Cluster, data["cluster_id"]):
         raise HTTPException(status_code=422, detail="Clúster inexistente.")
     if data.get("tech_type_id") and not db.get(TechType, data["tech_type_id"]):
