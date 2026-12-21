@@ -3,6 +3,8 @@ import Icon from "./Icon";
 import "./signal-origin.css";
 import { t, ts } from "../i18n";
 
+const CONDITION_TEXT = { nueva: t("Nueva"), emergente: t("Emergente"), ninguna: t("Ninguna") };
+
 export const METHOD = {
   reglas: t("Reglas del catálogo"),
   aprendizaje: t("Aprendido de clasificaciones anteriores"),
@@ -57,7 +59,23 @@ export default function ClassificationSuggestion({ data }) {
       <Line label={t("Tipología")} name={data.tech_type_name} confidence={data.tech_type_confidence} method={data.tech_type_method} reason={data.tech_type_reason} minimum={minimum} testId="suggestion-type" />
       {data.condition && (
         <div className="cs-line">
-          <strong>{t("Condición:")}</strong> {data.condition === "nueva" ? t("Nueva") : t("Emergente")}
+          <strong>{t("Condición:")}</strong> {CONDITION_TEXT[data.condition] || data.condition}
+        </div>
+      )}
+      {(data.serves || data.rule || data.justification) && (
+        <div className="cs-line" data-testid="suggestion-calibration">
+          {data.serves && (
+            <div>
+              <strong>{t("¿Sirve?:")}</strong> {data.serves}
+              {data.discard_reason ? ` · ${data.discard_reason}` : ""}
+            </div>
+          )}
+          {(data.rule || data.justification) && (
+            <div className="sl-muted">
+              {data.rule && <Badge tone="info">{data.rule}</Badge>} {data.justification}
+              {data.calibration_version ? ` (${t("calibración {v}", { v: data.calibration_version })})` : ""}
+            </div>
+          )}
         </div>
       )}
       {data.discard_hint && (

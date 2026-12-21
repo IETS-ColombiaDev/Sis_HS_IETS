@@ -1,5 +1,10 @@
 // src/components/IntelligencePanel.jsx — Configuración › Inteligencia.
 export default {
+  "Calibración del piloto": "Pilot calibration",
+  "Versión {v}: {r} reglas, {e} ejemplos completos y {p} parciales en la consulta. Los {x} excluidos no se usan.":
+    "Version {v}: {r} rules, {e} complete and {p} partial examples in the prompt. The {x} excluded ones are not used.",
+  "Sin calibración: la IA solo ve los ejemplos parecidos del equipo.": "No calibration: the AI only sees the team's similar examples.",
+  "Sin calibración": "No calibration",
   "nunca": "never",
 
   // Cuándo consultar a la IA

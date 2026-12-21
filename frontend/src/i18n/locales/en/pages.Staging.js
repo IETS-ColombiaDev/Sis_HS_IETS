@@ -3,6 +3,7 @@ export default {
   "Verificar": "Verify",
   "emergente": "emerging",
   "nueva": "new",
+  "ninguna": "none",
   "Vía {route}": "Route: {route}",
   "Marca: {brand}": "Brand: {brand}",
   "Modelo: {model}": "Model: {model}",

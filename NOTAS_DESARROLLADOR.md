@@ -2087,3 +2087,65 @@ entrar»: el sitio responde 403/406 o no contesta a un centro de datos, y Google
 Doc Guide y Reuters Salud. Reuters Salud es un servicio por suscripción descontinuado: corregir en la matriz, igual
 que «Medical Data» (apunta a New Scientist).
 
+## 7.35.1: desduplicación de señales dentro de la misma fuente (D-02)
+
+Origen: revisión de la matriz de fuentes (Lorena Merchán, 15/12/2026). La misma señal aparecía repetida en 10 de 26
+fuentes revisadas; en Amgen, más de cuatro veces. La huella de captura (`content_hash`) se calcula sobre el título
+crudo y la URL, así que otra URL, una tilde o el símbolo de marca bastaban para que la señal entrara de nuevo.
+
+- `app/signal_dedup.py` (nuevo): `name_key` normaliza el nombre (minúsculas, sin tildes ni ®/™/©, puntuación como
+  espacio, espacios simples). La identidad de la señal es ese nombre (de la tecnología o, si no hay, del título) y la
+  fuente, contando los otros enlaces activos de la misma organización (`sibling_source_ids`).
+- `consolidate`: al empezar el guardado de cada captura junta los repetidos que ya hubieran entrado. Conserva la
+  primera captura, le pasa la fecha de la última y el número de capturas, y suma la indicación si la copia traía otra.
+  Solo borra copias en estado `nuevo` cuya tecnología siga en bandeja sin asignar; lo trabajado por el equipo, lo que
+  entró a un ciclo y lo que trajo un conector (con `RawRecord`) no se toca.
+- `remove_finding`/`removal_blocker`: la lógica de borrado de `DELETE /findings/{id}` pasa a este módulo para que la
+  use también la consolidación, con las mismas reglas.
+- `scraper.py`: una repetición (por huella o por nombre) ya no crea señal; actualiza `last_seen_at` y
+  `capture_count`. El mensaje de la bitácora de captura dice cuántas estaban ya capturadas y cuántas se juntaron.
+- Modelo y migración `0016`: `findings.name_key` (con índice), `last_seen_at` y `capture_count`. Las filas viejas
+  quedan con `name_key` vacío y se completa en la siguiente captura de su fuente.
+- Los conectores (API) no cambian: siguen desduplicando por identificador externo. La desduplicación entre fuentes
+  distintas es D-11.
+- `tests/test_dedup_misma_fuente.py`: 14 pruebas con los casos de Abbott, Amgen, AstraZeneca, GE, Gilead y J&J.
+
+## 7.35.2: solo entran nombres de producto o molécula (D-03)
+
+Origen: piloto de 45 señales (615, 1070, 1166 y 1260 no eran tecnologías) y revisión de la matriz (Abbott y GE
+devolvían frases como «Equipos médicos con habilitación de inteligencia artificial por la FDA»). Lo que proponía la
+IA no pasaba por `rules_gate`, así que esas frases llegaban a la bandeja.
+
+- `scraper.name_noise_reason(name)`: revisa el nombre que queda en la bandeja (tecnología o, si no hay, título).
+  Aplica `capture_noise_reason` y además retiene marcos, colecciones y bases de datos (`contenido_general`), lo que
+  no es salud (`no_es_salud`) y las frases en minúscula sin marca de producto (`frase_generica`). Una marca de
+  producto es un código, ®/™, una DCI, una presentación, un número, una mayúscula interna o una sigla propia (las
+  siglas de agencia o de categoría, como FDA o IA, no cuentan). Los nombres de una o dos palabras pasan.
+- `scraper.py`: el bucle de guardado aplica el filtro a todo candidato que no sea fila de pipeline, con IA o sin
+  ella, y anota en la bitácora cuántos no entraron.
+- `reprocess_service.reprocess_noise` (Depurar ruido): también revisa el nombre de lo que ya está en la bandeja,
+  salvo las filas de pipeline.
+- Los títulos de artículo que son una oración completa con punto final (PubMed 1377 y 1381 del piloto) tampoco
+  pasan, porque no son un nombre. Los conectores API no cambian.
+- `tests/test_filtro_nombres_producto.py`: 42 nombres que pasan (37 del piloto y 5 de otras fuentes), 8 frases que no, la captura con IA y
+  Depurar ruido.
+
+## 7.36.0: calibración del piloto en la IA de clasificación (D-09)
+
+Origen: piloto de 45 señales (semilla 2000). El sistema acertó el clúster el 91 % de las veces pero solo lo sugirió en
+21 señales; la tipología, 53 %; la condición, 35 %, y nunca marcó «Ninguna» (27 Emergente, 18 Nueva).
+
+- `app/calibration_set.py` (nuevo) y `app/data/calibracion/calibracion_eh_v1.json`: lee el archivo de calibración y
+  arma el bloque del prompt con reglas, catálogos y ejemplos resueltos. Los completos van enteros; de los parciales,
+  solo los campos que no son null; los excluidos no se usan.
+- `intelligence.DEFAULTS["calibration_file"]` (Configuración › Inteligencia): archivo de `app/data/calibracion/` o
+  ruta completa. Vacío = sin calibración. Pasar a la v2 es cambiar este valor.
+- `intelligence._ask_ai`: la instrucción sugerida del piloto va antes del prompt de sistema; el bloque de calibración,
+  antes de la consulta. La respuesta pide `sirve`, `motivo_descarte`, `condicion` (incluida `ninguna`), `regla` y
+  `justificacion`; `suggest` los devuelve (`serves`, `discard_reason`, `rule`, `justification`,
+  `calibration_version`). Si la IA concluye `ninguna`, manda sobre la propuesta de reglas (R-04).
+- Condición `ninguna` en `methodology.CONDITIONS`, el esquema de actualización y la interfaz (Bandeja, sugerencia).
+- `classification.suggest_condition` ya no usa el horizonte: sin aprobación ni ensayo en el texto devuelve vacío.
+  Era el origen de las 45 condiciones por defecto del piloto.
+- `tests/test_calibracion_ia.py`: 12 pruebas (carga del JSON, armado del prompt, parciales, excluidos, parámetro de
+  versión, respuesta con regla y justificación, condición sin valor por defecto, «Ninguna» en la edición).

@@ -46,6 +46,7 @@ const PRESETS = {
 
   // Condicion del glosario
   nueva: { bg: "#E0E7FF", color: "#3730A3", border: "#A5B4FC" },
+  ninguna: { bg: "#F1F5F9", color: "#64748B", border: "#E2E8F0" },
 
   A: { bg: "#D1FAE5", color: "#065F46", border: "#6EE7B7" },
   B: { bg: "#CCFBF1", color: "#0F766E", border: "#5EEAD4" },

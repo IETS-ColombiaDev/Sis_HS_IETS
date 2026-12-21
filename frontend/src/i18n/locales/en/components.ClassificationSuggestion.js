@@ -1,5 +1,8 @@
 // src/components/ClassificationSuggestion.jsx: sugerencia de clasificación con su evidencia.
 export default {
+  "Ninguna": "None",
+  "¿Sirve?:": "Useful?:",
+  "calibración {v}": "calibration {v}",
   "Reglas del catálogo": "Catalog rules",
   "Aprendido de clasificaciones anteriores": "Learned from previous classifications",
   "Parecido bajo con lo ya clasificado": "Low similarity to what has already been classified",

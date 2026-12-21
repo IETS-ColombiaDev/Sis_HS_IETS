@@ -229,6 +229,13 @@ DISCARD_ACTION = "staging:discard"
 WEB_CONNECTORS = {"html", "pdf", ""}
 
 
+def _from_pipeline(finding: Finding | None) -> bool:
+    """Fila de una tabla de pipeline: su nombre viene de la celda, no de una frase."""
+    from .ingest.pipeline_rows import ROW_PREFIX
+
+    return finding is not None and (finding.raw_content or "").startswith(ROW_PREFIX)
+
+
 def reprocess_noise(db: Session, *, apply: bool = False, actor: str = "reproceso") -> dict:
     """Retira de la bandeja las senales que el filtro de captura vigente no dejaria entrar.
 
@@ -268,6 +275,9 @@ def reprocess_noise(db: Session, *, apply: bool = False, actor: str = "reproceso
         reason = ""
         if connector in WEB_CONNECTORS:
             code = scraper.capture_noise_reason(title)
+            if not code and tech.commercial_name and not _from_pipeline(finding):
+                # D-03: el nombre que quedo en la bandeja no es un producto ni una molecula.
+                code = scraper.name_noise_reason(tech.commercial_name)
             if code:
                 reason = scraper.NOISE_LABELS[code]
             else:

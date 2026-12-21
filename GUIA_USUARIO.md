@@ -5,7 +5,7 @@ No es un resumen técnico: explica **qué ve en pantalla**, **qué botón oprimi
 
 | | |
 |---|---|
-| **Versión del sistema** | 7.35.0 · actualizada el 9 de diciembre de 2026 (las fuentes que bloquean la lectura automática se leen desde su registro oficial: ClinicalTrials.gov, openFDA, PubMed, su RSS o su sala de prensa; «deduplicación» bien escrita; lo escrito en una ventana ya no salta al primer campo; asistente de navegación fuera de la cabecera; ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
+| **Versión del sistema** | 7.36.0 · actualizada el 16 de diciembre de 2026 (la IA clasifica con la calibración del piloto: reglas, ejemplos resueltos, regla aplicada y justificación; nueva condición «Ninguna»; a la bandeja solo entran nombres de producto o molécula, no frases del texto; una señal que la fuente vuelve a traer ya no se repite en la bandeja: queda la primera captura con la fecha de la última; las fuentes que bloquean la lectura automática se leen desde su registro oficial: ClinicalTrials.gov, openFDA, PubMed, su RSS o su sala de prensa; «deduplicación» bien escrita; lo escrito en una ventana ya no salta al primer campo; asistente de navegación fuera de la cabecera; ajustes de la IA, títulos traducidos, buscadores y formularios más compactos) |
 | **Público** | Evaluadores técnicos y clínicos, tomadores de decisiones, revisores, superadministradores y personal de apoyo |
 | **Cómo leerla** | Siga el orden de un ciclo nuevo la primera vez; después use el índice para el módulo del día |
 | **Documentación técnica** | [`README.md`](README.md) · [`DEPLOY.md`](DEPLOY.md) · [`Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md`](Catalogo_Fuentes_Proactivas_Verificadas_EH_IETS.md) |
@@ -314,6 +314,9 @@ Cómo se suma el screening_score: +35 inminente / +25 transicional / +15 emergen
 |---|---|
 | **Emergente** | Fases clínicas avanzadas, aún sin aprobación |
 | **Nueva** | Aprobada en agencia de referencia hace ≤ 12 meses, sin adopción formal en el SGSSS |
+| **Ninguna** | Ya está en Colombia: tiene registro sanitario INVIMA o uso documentado (regla R-04). La señal no sirve, salvo que sea una nueva indicación |
+
+El sistema solo propone la condición cuando el texto de la señal lo dice (una aprobación o un ensayo clínico) o cuando la IA la concluye con la calibración del piloto. Si no hay evidencia, la deja vacía para que la decida el evaluador: ya no marca Emergente o Nueva por defecto.
 
 Es distinta del “horizonte” heredado (emergente/transicional/inminente) que a veces ve en señales antiguas.
 
@@ -756,7 +759,7 @@ Desde Vigilancia o desde Fuentes › **Ingerir**:
 5. De cada página lee el cuerpo y, además, lo que la página trae **plegado u oculto**: acordeones, pestañas, bloques «ver más» y **tablas**. No toma menús, pies de página ni avisos de cookies.  
 6. Abre los **documentos PDF** que encuentra y lee su texto.  
 7. OCR / IA según casillas globales y de la fuente.  
-8. Huella: si el contenido ya existía, no crea señal duplicada.
+8. Huella: si el contenido ya existía, no crea señal duplicada. Tampoco la crea si la señal tiene el **mismo nombre** que una ya capturada en la misma fuente (o en otro enlace de la misma organización), aunque cambie la URL, una tilde, las mayúsculas o el símbolo ® o ™. Se conserva la primera captura y se anota la fecha de la última vez que se vio. Los repetidos que hubieran entrado antes se juntan en la siguiente captura de la fuente, salvo que el equipo ya los haya trabajado.
 
 **Lo que no puede leer.** Los sitios que arman su contenido con JavaScript después de cargar (por ejemplo AIFA o Boehringer) o que exigen pulsar para pedir más datos al servidor: ese contenido no está en la página descargada. El Diagnóstico para la matriz (14.3) los señala para registrar una URL más específica o pasarlos a consulta manual.
 
@@ -866,7 +869,7 @@ Las señales/tecnologías **recién capturadas** esperan aquí **sin ciclo**. Us
    - Indicación  
    - Clúster (obligatorio para asignar)  
    - Tipología (obligatoria para asignar)  
-   - Condición (emergente / nueva)  
+   - Condición (emergente / nueva / ninguna)  
    - Fechas regulatorias si las conoce (FDA, EMA, etc.)
 5. Si la señal está corroborada, el recuadro **Detectada en N fuentes** lista las otras fuentes, el nombre con que la reportan, si coincidió por NCT o por similitud, y un enlace a cada una.
 6. **Guardar**.
@@ -962,6 +965,8 @@ La vigilancia sin IA lee páginas y decide con reglas qué es una señal. Esas r
 1. Pulse **Depurar ruido**. El sistema revisa las señales sin asignar y muestra cuántas no son tecnologías, agrupadas por motivo, con ejemplos. Todavía no cambia nada.
 2. Revise la lista. Si está de acuerdo, pulse **Pasar N a Descartadas**.
 3. Las señales pasan a la pestaña **Descartadas** con el motivo «Ruido de captura: …». No se borran: desde esa pestaña se restauran.
+
+Desde el 16 de diciembre de 2026 también revisa el **nombre** de cada señal, venga de las reglas o de la IA: si no nombra un producto ni una molécula, no entra. Se retienen las frases que describen una categoría («Equipos médicos con habilitación de inteligencia artificial por la FDA», «Emerging medical technologies»), los marcos, colecciones y bases de datos, y lo que no es salud (alimentos, cosméticos). Pasan los nombres con código, marca, sigla propia o principio activo («AZD9574», «Hugo RAS», «Sevoflurano») y los nombres cortos o escritos como nombre propio («Organ Care System Heart»). En la bitácora de captura queda cuántas señales no entraron por eso.
 
 Usa exactamente el mismo criterio que la captura: no descarta nada que hoy entraría. Solo toca señales proactivas sin asignar; las postulaciones y lo que ya está en un ciclo no se tocan.
 
@@ -1964,6 +1969,8 @@ El sistema empieza a aprender con 5 señales clasificadas. Antes sugiere solo co
 **Analítica.** Enciende o apaga la lectura con IA y fija los umbrales de las alertas: ruido por fuente, antigüedad de la bandeja y concentración en un clúster.
 
 **Prompts de la IA.** Instrucciones de la clasificación y de la analítica. Un campo vacío usa el texto de fábrica.
+
+**Calibración del piloto.** Archivo con lo que acordaron las evaluadoras en el piloto de 45 señales: la instrucción para la IA, las reglas R-01 a R-16, los catálogos y los ejemplos resueltos. La versión 1 trae 19 ejemplos completos y 14 parciales (de estos solo se usan los campos conocidos); los 12 excluidos no se usan. Con la calibración, la sugerencia de clasificación dice además si la señal sirve, el motivo de descarte, la regla aplicada y una justificación corta. Para pasar a la versión 2 se deja el archivo nuevo en el sistema y se elige en esta lista; **Sin calibración** vuelve al comportamiento anterior. Se guarda con (Guardar prompts).
 
 **Vigencia de las señales por año.** Por defecto entran las señales de todos los años.
 

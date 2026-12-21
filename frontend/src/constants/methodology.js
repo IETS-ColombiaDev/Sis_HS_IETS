@@ -68,6 +68,7 @@ export const HORIZON_LABELS = {
 export const CONDITION_LABELS = {
   emergente: t("Emergente - en fases clínicas avanzadas (II o III), previa a aprobación"),
   nueva: t("Nueva - aprobada en agencia de referencia hace 12 meses o menos"),
+  ninguna: t("Ninguna - ya está en Colombia (registro sanitario INVIMA o uso documentado)"),
 };
 
 /** Vias del criterio de novedad (RF10). El backend es la fuente de verdad;

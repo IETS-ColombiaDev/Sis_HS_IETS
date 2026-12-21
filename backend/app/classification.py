@@ -167,17 +167,18 @@ _CONDITION_TRIAL = re.compile(
 
 
 def suggest_condition(*, phase: str = "", summary: str = "", title: str = "", horizon: str = "") -> str:
-    """Propone la condicion del glosario: `emergente` o `nueva`.
+    """Propone la condicion del glosario (`emergente` o `nueva`) solo con evidencia del texto.
 
-    Dimension distinta del horizonte heredado; ambas conviven.
+    Dimension distinta del horizonte heredado; ambas conviven. El horizonte ya no
+    decide la condicion: en el piloto de 45 senales el sistema marco 27 como
+    Emergente y 18 como Nueva y nunca Ninguna, porque el horizonte siempre traia
+    un valor (D-09). Sin aprobacion ni ensayo en el texto, la condicion queda
+    vacia para que la decida el evaluador o la IA con la calibracion.
+    `horizon` se conserva en la firma por compatibilidad.
     """
     blob = normalize(" ".join(filter(None, [phase, title, summary])))
     if _CONDITION_APPROVED.search(blob):
         return "nueva"
     if _CONDITION_TRIAL.search(blob):
-        return "emergente"
-    if normalize(horizon) == "inminente":
-        return "nueva"
-    if normalize(horizon) in ("emergente", "transicional"):
         return "emergente"
     return ""
