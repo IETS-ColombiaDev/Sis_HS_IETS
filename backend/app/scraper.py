@@ -58,7 +58,7 @@ BROWSER_HEADERS = {
 # Sitios que dejan colgada la peticion cuando el User-Agent dice "Chrome" pero el
 # saludo TLS no es de Chrome (cortafuegos de canada.ca). Con un User-Agent honesto
 # responden de inmediato: se usa ese desde el primer intento, sin esperar el tiempo.
-HONEST_UA = "iets-horizon-scanning/1.0"
+from .ingest.base import HONEST_UA  # noqa: E402  (un solo User-Agent honesto para todo el escaner)
 HONEST_UA_HOSTS = ("canada.ca",)
 MAX_BODY_BYTES = 8_000_000
 MAX_HTML_CHARS = 1_500_000
@@ -1333,6 +1333,75 @@ def extract_candidates(source: Source, html: str, *, only_relevant: bool = False
     return findings
 
 
+def table_candidates(source, html: str, profile: dict | None, page_url: str = "") -> list[dict]:
+    """Filas de las tablas de la pagina como candidatos (D-04).
+
+    Cada fila con nombre de producto o molecula es un candidato con el texto de la
+    fila como evidencia, la fecha y el fabricante si la tabla los trae. Van del
+    mas reciente al mas antiguo, sin las filas mas antiguas que `since_days` y con
+    su propio tope (`table.max_rows`), aparte de `MAX_ITEMS_PER_SOURCE`.
+    """
+    from . import scan_progress, table_reader
+
+    if not html or is_feed(html):
+        return []
+    cfg = (profile or {}).get("table") or table_reader.normalize_config(None)
+    # Se lee hasta el tope de lectura; `max_rows` limita las senales NUEVAS por corrida
+    # (al guardar): las filas ya capturadas no gastan el cupo y la corrida siguiente
+    # toma las siguientes mas recientes (paginacion por fecha).
+    items, stats = table_reader.html_table_items(
+        html, page_url or getattr(source, "url", "") or "", {**cfg, "max_rows": table_reader.MAX_ROWS_CAP}
+    )
+    for item in items:
+        blob = f"{item['title']} {item.get('_indication') or ''} {item.get('therapeutic_area') or ''}"
+        item.setdefault("technology_type", _classify_type(blob))
+        item["horizon"] = _classify_horizon(blob) or "transicional"
+        if not item.get("therapeutic_area"):
+            item["therapeutic_area"] = _guess_area(blob)
+    if stats["tables"]:
+        scan_progress.note("tables", **stats)
+    return items
+
+
+def crawled_table_candidates(source, crawl: dict, profile: dict | None, landing_url: str) -> list[dict]:
+    """Filas de las tablas de las paginas internas visitadas (sin la pagina principal)."""
+    landing = _normalize_url(landing_url)
+    out: list[dict] = []
+    for page in (crawl or {}).get("pages") or []:
+        url, html = page.get("url") or "", page.get("html") or ""
+        if not html or not url or _normalize_url(url) == landing:
+            continue
+        out.extend(table_candidates(source, html, profile, url))
+    return out
+
+
+def merge_table_rows(first: list[dict], second: list[dict], profile: dict | None) -> list[dict]:
+    """Junta filas de varias paginas: una por nombre (la mas reciente), ordenadas y con el tope."""
+    from . import table_reader
+    from .signal_dedup import name_key
+
+    best: dict[str, dict] = {}
+    for item in [*first, *second]:
+        key = name_key(item["title"])
+        if key and (key not in best or (item.get("_date") or "") > (best[key].get("_date") or "")):
+            best[key] = item
+    rows = sorted(best.values(), key=lambda it: it.get("_date") or "", reverse=True)
+    return rows[: table_reader.MAX_ROWS_CAP]
+
+
+def _is_table_row(item: dict) -> bool:
+    return bool(item.get("_table_row"))
+
+
+def _structured_keeper(pipeline_table: bool, tables: bool):
+    """Candidatos que la IA no reemplaza: filas de pipeline y filas de tablas."""
+    if pipeline_table and tables:
+        return lambda item: _is_table_row(item) or _is_pipeline_row(item)
+    if tables:
+        return _is_table_row
+    return _is_pipeline_row if pipeline_table else None
+
+
 _AREAS = {
     "oncologia": r"cancer|c[aá]ncer|oncolog|tumor|carcinom|lymphom|linfom|leukem|leucem|myelom|mielom|melanom",
     "neurologia": r"migrain|migran|alzheim|parkinson|epilep|neurolog|sclerosis|esclerosis|stroke|ictus",
@@ -1797,7 +1866,7 @@ def _names_something(name: str) -> bool:
     return False
 
 
-def name_noise_reason(name: str) -> str:
+def name_noise_reason(name: str, *, from_table: bool = False) -> str:
     """Por que el nombre de una senal no es un producto ni una molecula ("" si lo es).
 
     Se aplica al nombre que queda en la bandeja (la tecnologia o, si no hay, el
@@ -1834,6 +1903,11 @@ def name_noise_reason(name: str) -> str:
     # Despues de la primera palabra, todo en minuscula (o siglas genericas): es una frase.
     rest = [w for w in words[1:] if w.upper() not in _GENERIC_ACRONYMS]
     if all(not w[0].isupper() for w in rest):
+        # D-04: la celda de una columna de nombre de producto o molecula se escribe en
+        # minuscula ("Insulin efsitora alfa", "Cilastatin sodium, imipenem, relebactam").
+        # Ahi solo es frase una de 5 palabras o mas sin lista de ingredientes.
+        if from_table and (len(words) <= 4 or "," in name):
+            return ""
         return "frase_generica"
     return ""
 
@@ -2350,6 +2424,20 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
             registry = via == "registro_oficial"
             news_fallback = via in ("google_news", "indice_pubmed", "busqueda_web", "registro_oficial")
             findings_data = extract_candidates(target, text, only_relevant=news_fallback and not registry)
+            # D-04: las filas de las tablas de la pagina son candidatos por si mismas.
+            table_rows = [] if news_fallback else table_candidates(target, text, profile, landing_url)
+            if table_rows:
+                from .signal_dedup import name_key, signal_name
+
+                in_table = {name_key(r["title"]) for r in table_rows}
+                # Con la tabla leida, los titulos de la pagina sin enlace propio ("Breakthrough
+                # Devices Program") son su rotulo, no un producto: quedan las filas.
+                findings_data = table_rows + [
+                    f
+                    for f in findings_data
+                    if name_key(signal_name(f)) not in in_table
+                    and not _is_general_url(f.get("url") or "", landing_url, source.url)
+                ]
             # Tabla de pipeline solo si la pagina trae filas reconocibles. Con la matriz
             # por enlace un fabricante tiene paginas de innovacion, portafolio o
             # noticias: sin filas se recorren como cualquier otra pagina.
@@ -2377,6 +2465,18 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
                     enabled=False,
                     reason="Fuente de pipeline: se lee la tabla del fabricante en la página principal, sin recorrido ni búsqueda web",
                 )
+            # D-04: tablas de las paginas visitadas (p. ej. el resumen SUR de Health Canada
+            # enlaza las cuatro tablas de sometimientos). Mismo tope y misma antiguedad.
+            if crawl and not news_fallback:
+                crawled_rows = crawled_table_candidates(target, crawl, profile, landing_url)
+                if crawled_rows:
+                    table_rows = merge_table_rows(table_rows, crawled_rows, profile)
+                    from .signal_dedup import name_key, signal_name
+
+                    in_table = {name_key(r["title"]) for r in table_rows}
+                    findings_data = table_rows + [
+                        f for f in findings_data if not _is_table_row(f) and name_key(signal_name(f)) not in in_table
+                    ]
             # Un canal de Google News sin items pertinentes no tiene nada que leer.
             if news_fallback and not (crawl or {}).get("combined"):
                 findings_data = rules_gate(findings_data)
@@ -2392,7 +2492,7 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
                     allow_ocr=profile["ocr"],
                     source_context=context,
                     ai_decides=True,
-                    keep_heuristic=_is_pipeline_row if pipeline_table else None,
+                    keep_heuristic=_structured_keeper(pipeline_table, bool(table_rows)),
                 )
 
         scan_progress.stage(
@@ -2435,19 +2535,34 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
         keys_this_run: set[str] = set()
         repeated = 0
         not_a_name = 0
+        # D-04: tope de senales nuevas por corrida que salen de tablas (las mas recientes primero).
+        table_budget = int(((profile or {}).get("table") or {}).get("max_rows") or 0) or None
+        table_new = 0
+        deferred = 0
+        # Huellas del lote en una sola consulta (una tabla trae cientos de filas).
+        known_hashes: dict[str, Finding] = {}
+        batch_hashes = sorted({_hash(d["title"], d["url"]) for d in findings_data})
+        for found in (
+            db.query(Finding).filter(Finding.source_id.in_(scope), Finding.content_hash.in_(batch_hashes)).all()
+            if batch_hashes
+            else []
+        ):
+            current = known_hashes.get(found.content_hash)
+            # Si la huella esta en la fuente y en otro enlace, se prefiere la de esta fuente.
+            if current is None or (current.source_id != source.id and found.source_id == source.id):
+                known_hashes[found.content_hash] = found
+        from .table_reader import strip_private
+
         for data in findings_data:
+            from_table = _is_table_row(data)
+            data = strip_private(data)
             row = data["title"]
             # La huella se calcula sobre la fila original: estable entre corridas
             # aunque el titulo visible ahora sea el nombre del producto.
             content_hash = _hash(row, data["url"])
             # Mismo titulo y misma URL, en esta fuente o en otro enlace de la misma
             # organizacion: no se repite, solo se anota que se volvio a ver.
-            exists = (
-                db.query(Finding)
-                .filter(Finding.source_id.in_(scope), Finding.content_hash == content_hash)
-                .order_by(Finding.source_id != source.id)
-                .first()
-            )
+            exists = known_hashes.get(content_hash)
             if exists:
                 key = signal_dedup.key_of(exists)
                 if key not in keys_this_run:
@@ -2455,7 +2570,7 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
                     signal_dedup.register_repeat(by_name.get(key, exists), seen_at=seen_now)
                 repeated += 1
                 continue
-            if not pipeline and _upgrade_general_url(db, source, landing_url, data):
+            if not pipeline and not from_table and _upgrade_general_url(db, source, landing_url, data):
                 relinked += 1
                 continue
             parsed = parse_row(row) if pipeline else None
@@ -2472,7 +2587,7 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
                 }
             # D-03: solo entra lo que nombra un producto o una molecula, tambien si
             # lo propuso la IA. Las filas de pipeline ya traen el nombre de su celda.
-            if not parsed and name_noise_reason(signal_dedup.signal_name(data)):
+            if not parsed and name_noise_reason(signal_dedup.signal_name(data), from_table=from_table):
                 not_a_name += 1
                 continue
             key = signal_dedup.name_key(signal_dedup.signal_name(data))
@@ -2488,6 +2603,11 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
                     signal_dedup.register_repeat(keep, seen_at=seen_now, area=data.get("therapeutic_area") or "")
                 repeated += 1
                 continue
+            if from_table and table_budget is not None and table_new >= table_budget:
+                deferred += 1  # entra en la proxima corrida
+                continue
+            if from_table:
+                table_new += 1
             finding = Finding(
                 source_id=source.id,
                 content_hash=content_hash,
@@ -2500,6 +2620,7 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
             if key:
                 by_name[key] = finding
                 keys_this_run.add(key)
+            known_hashes[content_hash] = finding
             from . import signal_links
 
             # URL consultada aparte de la URL de la senal; evidencia si no hay enlace exacto.
@@ -2559,6 +2680,8 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
             dedup_note += f" {not_a_name} sin nombre de producto o molécula no entraron."
         if dedup_state["removed"]:
             dedup_note += f" {dedup_state['removed']} repetidos de capturas anteriores se juntaron."
+        if deferred:
+            dedup_note += f" {deferred} filas de tabla más antiguas quedan para la próxima corrida (tope {table_budget} nuevas)."
         log.message = f"{len(findings_data)} items detectados, {new_count} nuevos.{dedup_note}{relinked_note}{visited}{fallback_note} {elapsed} ms."
         source.last_scraped_at = datetime.now(timezone.utc)
         # Primero se guardan las senales. La bitacora de paginas de busqueda y la traza
@@ -2690,6 +2813,9 @@ def preview_url(url: str) -> dict:
         main_text = extract_main_text(text, url)
         src = _PreviewSource(url)
         cands = extract_candidates(src, text)
+        table_rows = table_candidates(src, text, None, url)
+        if table_rows:
+            cands = table_rows + cands
         crawl = crawl_site(url, html=text)
         cands = apply_crawled_text(cands, crawl)
         from .ingest.pipeline_rows import is_pipeline_source
@@ -2701,7 +2827,7 @@ def preview_url(url: str) -> dict:
             html=text,
             crawl=crawl,
             ai_decides=True,
-            keep_heuristic=_is_pipeline_row if is_pipeline_source(src) else None,
+            keep_heuristic=_structured_keeper(is_pipeline_source(src), bool(table_rows)),
         )
         sample = [
             {

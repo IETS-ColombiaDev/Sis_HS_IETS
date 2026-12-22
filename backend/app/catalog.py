@@ -74,6 +74,7 @@ def _src(
     connector_config: dict | None = None,
     tags: str = "",
     year: str = "2026",
+    scan_profile: dict | None = None,
 ) -> dict:
     hours = FREQ_HOURS.get(sync_frequency, 720)
     if access_level == "E" or connector == "manual" or not catalog_active:
@@ -110,6 +111,7 @@ def _src(
         "catalog_active": catalog_active,
         "retired": False,
         "health_status": "",
+        **({"scan_profile": scan_profile} if scan_profile else {}),
     }
 
 
@@ -307,6 +309,16 @@ _RG = [
         provides_fields=["commercial_name", "regulatory_status"],
         aliases=["FDA Breakthrough Devices"],
         tags="FDA,breakthrough,dispositivos,FP-RG-02",
+        # D-04: la tabla de dispositivos autorizados (~210 filas) se lee fila a fila.
+        scan_profile={
+            "table": {
+                "name_column": "Trade Name",
+                "manufacturer_column": "Manufacturer",
+                "date_column": "Decision Date",
+                "technology_type": "dispositivo",
+                "max_rows": 250,
+            }
+        },
     ),
     _src(
         "FP-RG-03",
@@ -347,6 +359,10 @@ _RG = [
         aliases=["EMA"],
         connector_config={
             "mode": "download",
+            # D-04: el XLSX se busca en la pagina en cada corrida (el enlace puede cambiar
+            # cada mes); los encabezados se detectan solos (hoy en la fila 9).
+            "listing_url": "https://www.ema.europa.eu/en/medicines/download-medicine-data",
+            "latest_link_pattern": r"medicines-output-medicines-report.*\.xlsx",
             "download_page": "https://www.ema.europa.eu/en/medicines/download-medicine-data",
             "feed_url": "https://www.ema.europa.eu/en/rss.xml",
             "page_size": 40,

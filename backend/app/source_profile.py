@@ -58,7 +58,13 @@ DEFAULT_SCAN_PROFILE: dict = {
     "follow_keywords": [],  # palabras que priorizan enlaces (se suman a la ruta de acceso)
     "search_terms": [],     # terminos propios de la fuente para la busqueda web
     "search_domain": "",    # dominio de busqueda; vacio = el de la URL principal
+    # Lector de tablas y archivos (D-04): columnas, antiguedad maxima y tope de filas.
+    # Ver `table_reader.TABLE_DEFAULTS`; los conectores de archivo leen lo mismo.
+    "table": None,
 }
+from .table_reader import TABLE_DEFAULTS as _TABLE_DEFAULTS  # noqa: E402
+
+DEFAULT_SCAN_PROFILE["table"] = copy.deepcopy(_TABLE_DEFAULTS)
 PROFILE_BOOL_KEYS = ("crawl", "follow_links", "ocr", "ai", "web_search")
 PROFILE_LIST_KEYS = ("follow_keywords", "search_terms")
 MAX_PAGES_OVERRIDE = 20
@@ -229,6 +235,9 @@ def normalize_profile(raw: dict | None) -> dict:
     domain = str(data.get("search_domain") or "").strip().lower()
     domain = re.sub(r"^https?://", "", domain).split("/")[0].removeprefix("www.")
     out["search_domain"] = domain[:120]
+    from .table_reader import normalize_config
+
+    out["table"] = normalize_config(data.get("table"))
     return out
 
 

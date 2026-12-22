@@ -602,18 +602,28 @@ def persist_record(
     connector: str,
     job_id: int | None,
     captured_by: str,
+    index: dict | None = None,
 ) -> tuple[RawRecord, bool]:
-    """Guarda el crudo y, si es nuevo, crea la senal y la tecnologia."""
+    """Guarda el crudo y, si es nuevo, crea la senal y la tecnologia.
+
+    `index` (de `prefetch_index`) trae ya cargados los crudos, las huellas y los
+    nombres del lote: con el, ninguna fila consulta la base por separado y la
+    misma senal (mismo nombre normalizado) en la fuente o su organizacion no se
+    vuelve a crear, solo se anota que se volvio a ver.
+    """
     payload = record.raw if isinstance(record.raw, dict) else {"value": record.raw}
     payload_hash = hashlib.sha256(
         json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
     ).hexdigest()[:32]
 
-    raw = (
-        db.query(RawRecord)
-        .filter(RawRecord.connector == connector, RawRecord.external_id == record.external_id)
-        .first()
-    )
+    if index is not None:
+        raw = index["raws"].get(record.external_id)
+    else:
+        raw = (
+            db.query(RawRecord)
+            .filter(RawRecord.connector == connector, RawRecord.external_id == record.external_id)
+            .first()
+        )
     adapter = ingest.get_connector(connector)
     adapter_version = getattr(adapter, "adapter_version", "") if adapter else ""
     if raw is None:
@@ -629,6 +639,8 @@ def persist_record(
         )
         db.add(raw)
         db.flush()
+        if index is not None:
+            index["raws"][record.external_id] = raw
     else:
         raw.payload = payload
         raw.payload_hash = payload_hash
@@ -660,11 +672,27 @@ def persist_record(
         return raw, False
 
     content_hash = record.content_hash(connector)
-    existing = (
-        db.query(Finding)
-        .filter(Finding.source_id == source.id, Finding.content_hash == content_hash)
-        .first()
-    )
+    if index is not None:
+        existing = index["hashes"].get(content_hash)
+    else:
+        existing = (
+            db.query(Finding)
+            .filter(Finding.source_id == source.id, Finding.content_hash == content_hash)
+            .first()
+        )
+    from . import signal_dedup
+
+    key = signal_dedup.name_key(record.commercial_name or record.title)
+    if existing is None and index is not None and key and key in index["names"]:
+        # D-02: la misma senal ya entro (otra fila, otro mes, otro enlace de la organizacion).
+        existing = index["names"][key]
+        signal_dedup.register_repeat(
+            existing,
+            seen_at=datetime.now(timezone.utc),
+            area=record.therapeutic_area or record.indication or "",
+            times=0 if key in index["seen"] else 1,
+        )
+        index["seen"].add(key)
     if existing:
         raw.finding_id = existing.id
         tech = db.query(Technology).filter(Technology.finding_id == existing.id).first()
@@ -683,8 +711,6 @@ def persist_record(
         title=record.title,
         weights=screening_weights(db),
     )
-    from . import signal_dedup
-
     finding = Finding(
         source_id=source.id,
         title=record.title[:600],
@@ -698,7 +724,7 @@ def persist_record(
         therapeutic_area=(record.therapeutic_area or record.indication)[:300],
         published_date=record.published_date[:60],
         content_hash=content_hash,
-        name_key=signal_dedup.name_key(record.commercial_name or record.title),
+        name_key=key,
         last_seen_at=datetime.now(timezone.utc),
         screening_score=score,
         status="nuevo",
@@ -715,6 +741,11 @@ def persist_record(
     signal_links.annotate(finding, source, query_url=source.url or "")
     db.add(finding)
     db.flush()
+    if index is not None:
+        index["hashes"][content_hash] = finding
+        if key:
+            index["names"][key] = finding
+            index["seen"].add(key)
 
     tech = sync_technology_from_finding(db, finding, captured_by=captured_by)
     _apply_canonical(tech, record, source)
@@ -740,6 +771,62 @@ def persist_record(
 
     strategy_service.watch_technology(db, tech, previous_phase="", previous_status="")
     return raw, True
+
+
+def filter_record_names(records: list[CanonicalRecord]) -> tuple[list[CanonicalRecord], int]:
+    """D-03 para filas de tablas y archivos: solo entra lo que nombra un producto o una molecula."""
+    from .scraper import name_noise_reason
+
+    kept = [r for r in records if not name_noise_reason(r.commercial_name or r.title, from_table=True)]
+    return kept, len(records) - len(kept)
+
+
+def prefetch_index(db: Session, source: Source, connector: str, records: list[CanonicalRecord]) -> dict:
+    """Crudos, huellas y nombres del lote en tres consultas (no una por fila).
+
+    Los nombres se buscan en la fuente y en los demas enlaces de su organizacion,
+    igual que la desduplicacion del escaneo HTML.
+    """
+    from . import signal_dedup
+    from .scraper import sibling_source_ids
+
+    ids = [r.external_id for r in records if r.external_id]
+    hashes = [r.content_hash(connector) for r in records]
+    keys = sorted({k for k in (signal_dedup.name_key(r.commercial_name or r.title) for r in records) if k})
+    scope = [source.id, *sibling_source_ids(db, source)]
+    raws = {
+        r.external_id: r
+        for r in db.query(RawRecord).filter(RawRecord.connector == connector, RawRecord.external_id.in_(ids or [""])).all()
+    }
+    found = {
+        f.content_hash: f
+        for f in db.query(Finding).filter(Finding.source_id == source.id, Finding.content_hash.in_(hashes or [""])).all()
+    }
+    names: dict[str, Finding] = {}
+    rows = (
+        db.query(Finding)
+        .filter(Finding.source_id.in_(scope), Finding.name_key.in_(keys or [""]))
+        .order_by(Finding.created_at.asc(), Finding.id.asc())
+        .all()
+    )
+    for finding in rows:
+        names.setdefault(finding.name_key, finding)  # la primera captura es la que queda
+    return {"raws": raws, "hashes": found, "names": names, "seen": set()}
+
+
+def _would_be_new(record: CanonicalRecord, index: dict | None, connector: str) -> bool:
+    """El registro crearia una senal nueva (no esta por crudo, huella ni nombre)."""
+    if index is None:
+        return True
+    from . import signal_dedup
+
+    raw = index["raws"].get(record.external_id)
+    if raw is not None and raw.finding_id:
+        return False
+    if record.content_hash(connector) in index["hashes"]:
+        return False
+    key = signal_dedup.name_key(record.commercial_name or record.title)
+    return not (key and key in index["names"])
 
 
 def list_connectors() -> list[dict]:
@@ -785,12 +872,34 @@ def _run_adapter(
     max_records = int(get_param(db, "ingest.max_records_per_run", 50) or 50)
     scan_progress.stage("conectando", f"Consultando la API ({adapter.label or connector_code})")
     db.commit()  # sin escritura abierta mientras responde la API
-    result = adapter.fetch(config=source.connector_config or {}, url=source.url or "")
+    bulk = bool(getattr(adapter, "name_filter", False))
+    fetch_config = dict(source.connector_config or {})
+    if bulk and not isinstance(fetch_config.get("table"), dict):
+        # Lector de tablas (D-04): since_days, max_rows y columnas desde el flujo de la fuente.
+        from . import source_profile
+
+        fetch_config["table"] = source_profile.normalize_profile(source.scan_profile)["table"]
+    result = adapter.fetch(config=fetch_config, url=source.url or "")
     scan_progress.attempt(source.url or "", "ok", f"{len(result.records)} registro(s)", route="api")
     scan_progress.accessed("api", 200, f"API respondió: {len(result.records)} registro(s)")
     scan_progress.note("search", enabled=False, reason="Fuente con API: los registros llegan estructurados, no se busca en la web")
     scan_progress.note("ai", used=False, reason="Registros estructurados de la API: se mapean campo a campo, sin IA")
-    scan_progress.stage("guardando", f"Guardando hasta {min(len(result.records), max_records)} registro(s)")
+    records = list(result.records)
+    index = None
+    noise = 0
+    budget = None
+    if bulk:
+        from .table_reader import MAX_ROWS_CAP
+
+        # Las filas vienen de la mas reciente a la mas antigua. Se revisan todas (hasta el
+        # tope de lectura) y `max_rows` limita solo las NUEVAS: lo ya capturado no gasta
+        # cupo y la corrida siguiente toma las siguientes mas recientes.
+        table_cfg = fetch_config.get("table") or {}
+        budget = max(max_records, int(table_cfg.get("max_rows") or 0), int(fetch_config.get("page_size") or 0))
+        max_records = MAX_ROWS_CAP
+        records, noise = filter_record_names(records[:max_records])
+        index = prefetch_index(db, source, connector_code, records)
+    scan_progress.stage("guardando", f"Guardando hasta {min(len(records), max_records)} registro(s)")
     cfg = dict(source.connector_config or {})
     if result.next_cursor:
         cfg["pageToken"] = result.next_cursor
@@ -803,7 +912,11 @@ def _run_adapter(
     if result.schema_signature and not source.schema_signature:
         source.schema_signature = result.schema_signature
     new = 0
-    for record in result.records[:max_records]:
+    deferred = 0
+    for record in records[:max_records]:
+        if budget is not None and new >= budget and _would_be_new(record, index, connector_code):
+            deferred += 1  # entra en la proxima corrida
+            continue
         _raw, created = persist_record(
             db,
             record,
@@ -811,10 +924,16 @@ def _run_adapter(
             connector=connector_code,
             job_id=job.id,
             captured_by=job.triggered_by or connector_code,
+            index=index,
         )
         if created:
             new += 1
-    return len(result.records), new, result.message, result.partial
+    message = result.message
+    if noise:
+        message = f"{message} {noise} fila(s) sin nombre de producto o molécula quedaron fuera.".strip()
+    if deferred:
+        message = f"{message} {deferred} fila(s) más antiguas quedan para la próxima corrida (tope {budget} nuevas).".strip()
+    return len(result.records), new, message, result.partial
 
 
 def _run_html(db: Session, source: Source, triggered_by: str) -> tuple[int, int, str, bool]:
