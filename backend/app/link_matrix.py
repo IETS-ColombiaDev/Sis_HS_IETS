@@ -484,7 +484,13 @@ def build_sources(parsed: dict) -> list[dict]:
         if search:
             first_search_domain.add(host)
         fields["scan_profile"] = source_profile.normalize_profile(
-            {"max_pages": LINK_MAX_PAGES, "web_search": search, "search_domain": host if search else ""}
+            {
+                "max_pages": LINK_MAX_PAGES,
+                "web_search": search,
+                "search_domain": host if search else "",
+                # D-04: la matriz puede declarar columnas, antiguedad y tope de la tabla del enlace.
+                "table": row.get("table") if isinstance(row.get("table"), dict) else None,
+            }
         )
         fields["catalog_note"] = " ".join(
             [f"{ORIGIN_LABELS[row['link_origin']]}, N° original {row['original_number'] or 'sin número'} de {row['name']}."] + reasons

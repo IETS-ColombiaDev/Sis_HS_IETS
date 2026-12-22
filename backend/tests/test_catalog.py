@@ -329,8 +329,15 @@ def test_ema_json_report_keeps_novel_human_medicines_newest_first(monkeypatch):
         {"category": "Veterinary", "name_of_medicine": "Vet", "marketing_authorisation_date": "02/10/2026", "ema_product_number": "EMEA/V/C/4"},
         {"category": "Human", "name_of_medicine": "Retirado", "medicine_status": "Withdrawn", "marketing_authorisation_date": "03/10/2026", "ema_product_number": "EMEA/H/C/5"},
     ]
+    from datetime import date
+
+    from app import table_reader
+
+    monkeypatch.setattr(table_reader, "_today", lambda: date(2026, 12, 21))
     monkeypatch.setattr(ema, "request_json", lambda *a, **k: {"meta": {}, "data": rows})
-    result = ema.EmaConnector().fetch(config={"page_size": 10})
+    # D-04: since_days (365 por defecto) deja fuera lo autorizado en 2007.
+    assert [r.title for r in ema.EmaConnector().fetch(config={"page_size": 10}).records] == ["Foundayo"]
+    result = ema.EmaConnector().fetch(config={"page_size": 10, "table": {"since_days": 0}})
     assert [r.title for r in result.records] == ["Foundayo", "Viejo"]
     first = result.records[0]
     assert first.inn_name == "orforglipron" and first.development_phase == "Opinion CHMP"

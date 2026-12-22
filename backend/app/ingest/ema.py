@@ -7,6 +7,7 @@ autorizacion, inicio de evaluacion). El RSS de noticias queda de contingencia.
 """
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 
 from .base import (
@@ -46,7 +47,9 @@ class EmaConnector(Connector):
         "contingencia cuando el archivo no está disponible."
     )
     min_interval = 0.5
-    adapter_version = "3"
+    adapter_version = "4"
+    # Las filas del archivo pasan por el filtro de nombres y la desduplicacion (D-04).
+    name_filter = True
 
     def fetch(self, *, config: dict, url: str = "") -> ConnectorResult:
         config = config or {}
@@ -85,49 +88,58 @@ class EmaConnector(Connector):
         rows = payload.get("data") if isinstance(payload, dict) else payload
         if not isinstance(rows, list):
             return None
-        include_generics = bool(config.get("include_generics"))
-        rows = [
-            r
-            for r in rows
-            if isinstance(r, dict)
-            and _is_current_human(r)
-            and (include_generics or str(r.get("generic") or "").strip().lower() != "yes")
-        ]
-        rows.sort(key=_latest_movement, reverse=True)
-        records = [self._from_table_row(row) for row in rows[: max(1, min(page_size, 200))]]
+        from .file_feed import table_config
+
+        cfg = table_config(config)
+        total = len(rows)
+        rows, _stats = select_rows(
+            [r for r in rows if isinstance(r, dict)], cfg, include_generics=bool(config.get("include_generics"))
+        )
+        records = [self._from_table_row(row) for row in rows[: _row_limit(page_size, cfg)]]
         records = [r for r in records if r]
         if not records:
             return None
         return ConnectorResult(
             records=records,
-            message=f"{len(records)} medicamentos de uso humano del reporte oficial de la EMA (de {len(rows)} vigentes).",
+            message=f"{len(records)} medicamentos de uso humano del reporte oficial de la EMA (de {len(rows)} vigentes y recientes, {total} en el reporte).",
             schema_signature=schema_signature(rows[:3]),
             adapter_version=self.adapter_version,
             endpoint=report_url,
         )
 
     def _try_download(self, config: dict, page_size: int) -> ConnectorResult | None:
-        file_url = clean_text(config.get("download_url") or "")
-        if not file_url:
-            return None
-        try:
-            from .file_feed import _parse_tabular
+        """Tabla descargable (XLSX/CSV): archivo fijo o el mas reciente de la pagina (D-04).
 
-            payload, content_type = request_bytes(
-                file_url,
-                connector_code=self.code,
-                min_interval=self.min_interval,
-            )
-            rows = _parse_tabular(payload, content_type, {"download_url": file_url})
+        Con `listing_url` + `latest_link_pattern` se toma el enlace mas reciente,
+        aunque su nombre cambie cada mes. La fila de encabezados se detecta sola.
+        Quedan los medicamentos de uso humano vigentes cuyo ultimo hito esta dentro
+        de `since_days` (365 por defecto), del mas reciente al mas antiguo.
+        """
+        from .file_feed import download_table, resolve_file_url, table_config
+
+        if not (config.get("download_url") or config.get("latest_link_pattern")):
+            return None
+        cfg = table_config(config)
+        try:
+            file_url = resolve_file_url(config, connector_code=self.code)
+            if not file_url:
+                return None
+            headers, table = download_table(file_url, config, cfg, connector_code=self.code, min_interval=self.min_interval)
         except Exception:
             return None
-        records = [self._from_table_row(row) for row in rows[: max(1, min(page_size, 200))]]
+        keys = [_slug(h) for h in headers]
+        rows = [{k: ("" if v is None else v) for k, v in zip(keys, r) if k} for r in table]
+        rows, stats = select_rows(rows, cfg, include_generics=bool(config.get("include_generics")))
+        records = [self._from_table_row(row) for row in rows[: _row_limit(page_size, cfg)]]
         records = [r for r in records if r]
         if not records:
             return None
         return ConnectorResult(
             records=records,
-            message=f"{len(records)} medicamentos de la tabla descargable de la EMA.",
+            message=(
+                f"{len(records)} medicamentos de la tabla descargable de la EMA ({stats['total']} filas; "
+                f"{stats['old']} con último hito anterior a {cfg['since_days']} días, {stats['repeated']} repetidos)."
+            ),
             schema_signature=schema_signature(rows[:3]),
             adapter_version=self.adapter_version,
             endpoint=file_url,
@@ -262,6 +274,56 @@ class EmaConnector(Connector):
             published_date=published,
             raw=item,
         )
+
+
+def _row_limit(page_size: int, cfg: dict) -> int:
+    """Filas que se entregan: hasta el tope de lectura. `table.max_rows` (o `page_size`,
+    si es mayor) limita las NUEVAS al guardar, de la mas reciente a la mas antigua."""
+    from ..table_reader import MAX_ROWS_CAP
+
+    return MAX_ROWS_CAP
+
+
+def _slug(header) -> str:
+    """Encabezado del XLSX -> clave del reporte JSON ("Name of medicine" -> name_of_medicine)."""
+    from ..table_reader import fold
+
+    text = fold(header).replace("(inn)", " ")
+    return re.sub(r"[^a-z0-9]+", "_", text).strip("_")
+
+
+def select_rows(rows: list[dict], cfg: dict, *, include_generics: bool = False, today=None) -> tuple[list[dict], dict]:
+    """Uso humano vigente, dentro de `since_days`, sin repetidos y del mas reciente al mas antiguo."""
+    from datetime import timedelta
+
+    from ..signal_dedup import name_key
+
+    stats = {"total": len(rows), "old": 0, "repeated": 0}
+    cutoff = ""
+    if cfg.get("since_days"):
+        from ..table_reader import _today
+
+        cutoff = ((today or _today()) - timedelta(days=int(cfg["since_days"]))).isoformat()
+    kept: dict[str, dict] = {}
+    for row in rows:
+        if not _is_current_human(row):
+            continue
+        if not include_generics and str(row.get("generic") or "").strip().lower() == "yes":
+            continue
+        moved = _latest_movement(row)
+        if cutoff and moved and moved < cutoff:
+            stats["old"] += 1
+            continue
+        key = name_key(str(row.get("name_of_medicine") or row.get("international_non_proprietary_name_common_name") or ""))
+        if not key:
+            continue
+        if key in kept:
+            stats["repeated"] += 1
+            if moved <= _latest_movement(kept[key]):
+                continue
+        kept[key] = row
+    out = sorted(kept.values(), key=_latest_movement, reverse=True)
+    return out, stats
 
 
 def _is_current_human(row: dict) -> bool:
