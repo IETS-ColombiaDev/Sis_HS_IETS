@@ -8,7 +8,7 @@ Una tarea por rama y por PR hacia `develop`. Estados: Pendiente, En curso, En re
 | D-01 | Protección de ramas y release v7.34.2 | En espera | | 16/12/2026 | Carlos pidió no hacerlo todavía |
 | D-02 | Desduplicar señales dentro de la misma fuente | Terminada | PR #93 | 16/12/2026 | v7.35.1. Falta confirmarlo en una corrida real |
 | D-03 | Filtrar para que solo pasen nombres de producto o molécula | Terminada | PR #94 | 16/12/2026 | v7.35.2. El criterio se mide en la segunda muestra (D-15) |
-| D-04 | Leer tablas, listados, PDF, XML y páginas con JavaScript | Pendiente | | | El backend no ejecuta JavaScript hoy |
+| D-04 | Leer tablas, listados, PDF, XML y páginas con JavaScript 21/12/2026 | Tablas HTML y archivos XLSX/CSV listos (since_days 365, tope de nuevas por corrida). Fuera de alcance: PDF, XML y páginas con JavaScript. Las tablas SUR de Health Canada (EH-067 a EH-070) siguen inactivas en la matriz: depende de D-14 |
 | D-05 | Guardado de fuentes con suscripción | Terminada | PR #89 (Valery) | 13/12/2026 | Falta la validación manual de Lorena |
 | D-06 | Cruce con la base de registros INVIMA | Pendiente | | | Falta la ruta de la base de Juan Páez |
 | D-07 | Fecha de aprobación y regla R-08 (antes de 2021) | Pendiente | | | R-08 en estado Propuesta |

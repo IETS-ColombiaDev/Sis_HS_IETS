@@ -24,6 +24,9 @@ log = logging.getLogger(__name__)
 # openFDA y de las E-Utilities del NCBI.
 CONTACT = "escaneo.horizonte@iets.org.co"
 USER_AGENT = f"IETS-HorizonScanning/4.0 (+https://www.iets.org.co; {CONTACT})"
+# User-Agent honesto del escaner (PR #92). Con el de navegador, el cortafuegos de
+# canada.ca deja la peticion colgada; las descargas de tablas y archivos usan este.
+HONEST_UA = "iets-horizon-scanning/1.0"
 
 
 # --------------------------------------------------------------------------- #
@@ -476,6 +479,73 @@ def json_path_exists(payload, path: str) -> bool:
             return False
         current = current[part]
     return current is not None and current != [] and current != ""
+
+
+# Tope de un archivo descargado (XLSX/CSV). La descarga va a un archivo temporal:
+# en memoria solo quedan los primeros MB, el resto se escribe en disco.
+STREAM_MAX_BYTES = 30_000_000
+STREAM_SPOOL_BYTES = 2_000_000
+
+
+class DownloadTooLarge(ConnectorError):
+    """El archivo supera el tope de `stream_bytes`."""
+
+
+def stream_bytes(
+    url: str,
+    *,
+    max_bytes: int = STREAM_MAX_BYTES,
+    timeout: float = 90.0,
+    connector_code: str = "",
+    min_interval: float = 0.0,
+    accept: str = "*/*",
+):
+    """GET en streaming a un archivo temporal, con el User-Agent honesto del escaner.
+
+    Devuelve `(archivo, content_type, url_final)`; el archivo queda al inicio y lo
+    cierra quien llama. Corta con `DownloadTooLarge` al pasar `max_bytes` y con
+    ReadTimeout al pasar el tiempo total, igual que `tls_get`.
+    """
+    import tempfile
+
+    headers = {"User-Agent": HONEST_UA, "Accept": accept}
+    _respect_interval(connector_code or url, min_interval)
+    for attempt in (1, 2):
+        spool = tempfile.SpooledTemporaryFile(max_size=STREAM_SPOOL_BYTES)
+        try:
+            with _http_client(url, timeout, headers) as client:
+                deadline = time.monotonic() + total_deadline(timeout)
+                request = client.build_request("GET", url)
+                response = client.send(request, stream=True)
+                try:
+                    if response.status_code >= 400:
+                        raise ConnectorError(f"HTTP {response.status_code} al descargar {url[:160]}")
+                    declared = int(response.headers.get("content-length") or 0)
+                    if declared > max_bytes:
+                        raise DownloadTooLarge(f"El archivo pesa {declared} bytes (tope {max_bytes}).")
+                    size = 0
+                    for chunk in response.iter_bytes():
+                        size += len(chunk)
+                        if size > max_bytes:
+                            raise DownloadTooLarge(f"El archivo supera el tope de {max_bytes} bytes.")
+                        spool.write(chunk)
+                        if time.monotonic() > deadline:
+                            raise httpx.ReadTimeout(f"Descarga de {url[:120]} supero el tiempo total", request=request)
+                    content_type = response.headers.get("content-type", "")
+                    final_url = str(response.url)
+                finally:
+                    response.close()
+            spool.seek(0)
+            return spool, content_type, final_url
+        except httpx.TransportError as exc:
+            spool.close()
+            if attempt == 1 and _learn_missing_intermediate(url, exc):
+                continue
+            raise ConnectorError(f"{type(exc).__name__}: {exc}") from exc
+        except BaseException:
+            spool.close()
+            raise
+    raise ConnectorError(f"No se pudo descargar {url[:160]}")
 
 
 def request_text(
