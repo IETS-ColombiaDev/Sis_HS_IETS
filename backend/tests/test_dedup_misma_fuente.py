@@ -9,7 +9,7 @@ import pytest
 from frente_b_support import api  # noqa: F401  (fixture)
 
 from app import scraper, signal_dedup
-from app.models import Finding, Source, Technology
+from app.models import Cluster, Finding, MergeProposal, Note, Recommendation, Source, Technology, TechType
 
 # (fuente, captura del primer dia, captura del segundo dia): misma senal escrita distinto.
 CASOS = [
@@ -160,12 +160,128 @@ def test_duplicates_with_team_work_are_never_removed(api):
     day = datetime(2026, 11, 1, tzinfo=timezone.utc)
     with api.db() as db:
         _legacy(db, sid, "Flyrcado", f"{base}/a", day)
-        _legacy(db, sid, "Flyrcado", f"{base}/b", day + timedelta(days=1), status="revisado")
+        reviewed = _legacy(db, sid, "Flyrcado", f"{base}/b", day + timedelta(days=1), status="revisado").id
         db.commit()
         state = signal_dedup.consolidate(db, [sid])
         db.commit()
-        assert state["removed"] == 0 and state["kept_with_work"] == 1
-        assert db.query(Finding).filter(Finding.source_id == sid).count() == 2
+        # La revisada se conserva y la que nadie toco se junta en ella.
+        assert state["removed"] == 1 and state["kept_with_work"] == 0
+        kept = db.query(Finding).filter(Finding.source_id == sid).one()
+        assert kept.id == reviewed and kept.status == "revisado" and kept.capture_count == 2
+
+
+DAY = datetime(2026, 11, 1, tzinfo=timezone.utc)
+
+
+def _three_copies(api, org):
+    """Tres capturas de la misma senal, como las deja la captura: con tipologia y condicion automaticas."""
+    base = f"https://www.{org}.example.com"
+    sid = api.add_source(url=base, connector="html", connector_config={})
+    with api.db() as db:
+        kind = db.query(TechType).order_by(TechType.id).first()
+        rows = [_legacy(db, sid, "Flyrcado", f"{base}/{n}", DAY + timedelta(days=n)) for n in range(3)]
+        db.flush()
+        for row in rows:
+            tech = db.query(Technology).filter(Technology.finding_id == row.id).one()
+            tech.tech_type_id, tech.condition = kind.id, "emergente"
+        db.commit()
+        ids = [r.id for r in rows]
+        techs = [db.query(Technology.id).filter(Technology.finding_id == i).scalar() for i in ids]
+    return sid, ids, techs
+
+
+def _consolidate(api, sid):
+    with api.db() as db:
+        state = signal_dedup.consolidate(db, [sid])
+        db.commit()
+        left = db.query(Finding).filter(Finding.source_id == sid).order_by(Finding.id).all()
+        kept_id = next(iter(state["index"].values())).id
+        return state, kept_id, {f.id: f.capture_count for f in left}
+
+
+def test_the_classified_copy_is_kept_and_absorbs_the_others(api):
+    """Tres copias y la segunda clasificada (sigue en la bandeja): queda la clasificada, no la mas antigua."""
+    sid, ids, techs = _three_copies(api, "ge")
+    with api.db() as db:
+        cluster, kind = db.query(Cluster).first().id, db.query(TechType).order_by(TechType.id.desc()).first().id
+    body = {"cluster_id": cluster, "tech_type_id": kind, "condition": "nueva"}
+    assert api.put(f"/api/technologies/{techs[1]}", json=body).status_code == 200
+
+    state, kept_id, left = _consolidate(api, sid)
+    assert state["removed"] == 2 and state["kept_with_work"] == 0
+    assert kept_id == ids[1] and left == {ids[1]: 3}
+    with api.db() as db:
+        kept = db.get(Finding, ids[1])
+        assert kept.last_seen_at.replace(tzinfo=None) == (DAY + timedelta(days=2)).replace(tzinfo=None)
+        tech = db.query(Technology).filter(Technology.source_id == sid).one()
+        assert (tech.id, tech.cluster_id, tech.tech_type_id, tech.condition) == (techs[1], cluster, kind, "nueva")
+        assert tech.status == "capturada_no_asignada"
+
+
+def test_automatic_type_and_condition_are_not_team_work(api):
+    """La captura llena sola tipologia y condicion: eso no puede apagar la desduplicacion."""
+    sid, ids, _techs = _three_copies(api, "abbott")
+    state, kept_id, left = _consolidate(api, sid)
+    assert state["removed"] == 2 and kept_id == ids[0] and left == {ids[0]: 3}
+
+
+@pytest.mark.parametrize("work", ["cluster", "tipologia", "condicion", "texto", "senal", "nota", "informe", "distintas"])
+def test_any_team_work_protects_the_copy(api, work):
+    sid, ids, techs = _three_copies(api, "amgen")
+    with api.db() as db:
+        cluster, kind = db.query(Cluster).first().id, db.query(TechType).order_by(TechType.id.desc()).first().id
+    edits = {"cluster": {"cluster_id": cluster}, "tipologia": {"tech_type_id": kind},
+             "condicion": {"condition": "ninguna"}, "texto": {"manufacturer": "GE HealthCare"}}
+    if work in edits:
+        assert api.put(f"/api/technologies/{techs[1]}", json=edits[work]).status_code == 200
+    elif work == "senal":
+        assert api.put(f"/api/findings/{ids[1]}", json={"summary": "Corregido por el equipo"}).status_code == 200
+    else:
+        with api.db() as db:
+            if work == "nota":
+                db.add(Note(entity_type="finding", entity_id=ids[1], content="Revisar con cardiología"))
+            elif work == "informe":
+                db.add(Recommendation(finding_id=ids[1], title="Informe"))
+            else:
+                other = Technology(commercial_name="Otra")
+                db.add(other)
+                db.flush()
+                db.add(MergeProposal(technology_a_id=techs[1], technology_b_id=other.id, status="descartada"))
+            db.commit()
+    _state, kept_id, left = _consolidate(api, sid)
+    assert kept_id == ids[1] and left == {ids[1]: 3}
+
+
+def test_two_worked_copies_both_stay(api):
+    sid, ids, techs = _three_copies(api, "gilead")
+    for tech_id, maker in ((techs[1], "A"), (techs[2], "B")):
+        assert api.put(f"/api/technologies/{tech_id}", json={"manufacturer": maker}).status_code == 200
+    state, kept_id, left = _consolidate(api, sid)
+    assert state["removed"] == 1 and state["kept_with_work"] == 1
+    assert kept_id == ids[1] and left == {ids[1]: 2, ids[2]: 1}
+
+
+def test_a_discarded_copy_does_not_swallow_the_live_signal(api):
+    """La descartada se deja, pero no absorbe a la viva: desapareceria de la bandeja."""
+    sid, ids, techs = _three_copies(api, "jnj")
+    with api.db() as db:
+        db.get(Technology, techs[1]).status = "excluida"
+        db.commit()
+    state, kept_id, left = _consolidate(api, sid)
+    assert state["removed"] == 1 and kept_id == ids[0] and left == {ids[0]: 2, ids[1]: 1}
+
+
+def test_the_next_capture_keeps_the_classification(api, monkeypatch):
+    """El caso reportado, de punta a punta: la vigilancia vuelve a traer la senal clasificada."""
+    sid, ids, techs = _three_copies(api, "bayer")
+    with api.db() as db:
+        cluster = db.query(Cluster).first().id
+    assert api.put(f"/api/technologies/{techs[1]}", json={"cluster_id": cluster}).status_code == 200
+    _scan(api, monkeypatch, sid, [_item("FLYRCADO®", "https://www.bayer.example.com/nuevo")])
+    with api.db() as db:
+        row = db.query(Finding).filter(Finding.source_id == sid).one()
+        assert row.id == ids[1] and row.capture_count == 4
+        assert db.get(Technology, techs[1]).cluster_id == cluster
 
 
 def test_full_run_leaves_no_two_signals_with_same_name_and_source(api, monkeypatch):
