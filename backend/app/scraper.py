@@ -244,36 +244,39 @@ def _is_general_url(url: str, *bases: str) -> bool:
     return urlparse(url).path in ("", "/")
 
 
+def _general_url_match(db: Session, source: Source, landing_url: str, data: dict) -> Finding | None:
+    """Senal ya guardada con el mismo titulo y una URL general, si esta corrida trae la exacta."""
+    if _is_general_url(data.get("url") or "", landing_url, source.url):
+        return None
+    title = (data.get("title") or "").strip()
+    if not title:
+        return None
+    for old in db.query(Finding).filter(Finding.source_id == source.id, Finding.title == title).all():
+        # `query_url`: la pagina consultada entonces pudo ser otra (p. ej. el canal RSS de respaldo).
+        if _is_general_url(old.url, landing_url, source.url, old.query_url):
+            return old
+    return None
+
+
 def _upgrade_general_url(db: Session, source: Source, landing_url: str, data: dict) -> bool:
     """Una senal ya guardada con la URL general recibe la URL exacta de esta corrida.
 
     Evita duplicarla (la huella incluye la URL) y corrige las capturas viejas
-    que apuntaban a la portada de la fuente.
+    que apuntaban a la portada de la fuente. Lo que el equipo ya trabajo no se toca.
     """
-    new_url = data.get("url") or ""
-    if _is_general_url(new_url, landing_url, source.url):
+    old = _general_url_match(db, source, landing_url, data)
+    if old is None:
         return False
-    title = (data.get("title") or "").strip()
-    if not title:
+    from . import signal_dedup, signal_links
+
+    if signal_dedup.worked_ids(db, [old]):
         return False
-    for old in db.query(Finding).filter(Finding.source_id == source.id, Finding.title == title).all():
-        if not _is_general_url(old.url, landing_url, source.url):
-            continue
-        old.url = new_url[:1020]
-        from . import signal_links
-
-        if not old.query_url:
-            old.query_url = (landing_url or source.url or "")[:1024]
-        old.link_type = signal_links.classify(old.url, source, old.query_url)
-        old.link_status = "sin_verificar"
-        if data.get("raw_content") and "Cita de la fuente:" in data["raw_content"]:
-            old.raw_content = data["raw_content"]
-        from .models import Technology
-
-        for tech in db.query(Technology).filter(Technology.finding_id == old.id).all():
-            tech.url = old.url
-        return True
-    return False
+    if not old.query_url:
+        old.query_url = (landing_url or source.url or "")[:1024]
+    signal_links.set_url(db, old, source, data["url"][:1020])
+    if data.get("raw_content") and "Cita de la fuente:" in data["raw_content"]:
+        old.raw_content = data["raw_content"]
+    return True
 
 
 def _clean(text: str) -> str:
@@ -648,6 +651,10 @@ def _page_payload(url: str, html: str = "", content_type: str = "", raw: bytes |
     if is_pdf and raw:
         text = extract_pdf_text(raw)
         title = "Documento PDF"
+    elif html and is_feed(html):
+        # Cada item conserva su enlace: aplanado, la senal quedaba con la URL del canal.
+        text = feed_corpus(url, feed_items(html, url), summary_chars=1000)
+        return {"url": url, "title": "Canal RSS", "text": text, "html": html, "feed": True}
     elif html:
         soup = BeautifulSoup(html, "lxml")
         title = _clean(soup.title.get_text()) if soup.title else ""
@@ -882,13 +889,17 @@ def crawl_site(
         body = (page.get("text") or "").strip()
         if not body:
             continue
-        header = f"## Pagina: {page['url']}\nTitulo: {page.get('title') or ''}\n"
+        # El texto de un canal ya trae su encabezado («## Canal: URL»).
+        header = "" if page.get("feed") else f"## Pagina: {page['url']}\nTitulo: {page.get('title') or ''}\n"
         piece = header + body
         remain = max_chars - used
         if remain <= 200:
             break
         if len(piece) > remain:
             piece = piece[:remain]
+            if page.get("feed"):
+                # Se corta entre lineas: un enlace a medias seria un enlace roto.
+                piece = piece.rsplit("\n", 1)[0]
         chunks.append(piece)
         used += len(piece)
 
@@ -1157,7 +1168,28 @@ def news_item_relevant(title: str, summary: str = "") -> bool:
     )
 
 
-def feed_items(xml: str) -> list[dict]:
+def _feed_item_link(node, base_url: str = "") -> str:
+    """Enlace propio de un item: su <link> (en Atom, el `alternate`) o su <guid> si es una direccion."""
+    link = ""
+    for tag in node.find_all("link", recursive=False):
+        # En Atom los enlaces `self`, `edit` o `enclosure` no son el articulo.
+        if (tag.get("rel") or "alternate") != "alternate":
+            continue
+        link = (tag.get("href") or tag.get_text(strip=True) or "").strip()
+        if link:
+            break
+    if not link:
+        guid = node.find("guid", recursive=False)
+        if guid is not None and (guid.get("isPermaLink") or "true").lower() != "false":
+            value = guid.get_text(strip=True)
+            link = value if value.lower().startswith(("http://", "https://")) else ""
+    if link and base_url:
+        link = urljoin(base_url, link)
+    # En el corpus el enlace termina en un espacio o en "|".
+    return link.replace(" ", "%20").replace("|", "%7C")
+
+
+def feed_items(xml: str, base_url: str = "") -> list[dict]:
     """Items de un canal RSS 2.0 / RDF / Atom: titulo, enlace, resumen y fecha."""
     try:
         soup = BeautifulSoup(xml, "xml")
@@ -1171,10 +1203,7 @@ def feed_items(xml: str) -> list[dict]:
         if publisher_name and title.endswith(f" - {publisher_name}"):
             # Google News agrega " - Medio" al titulo; el medio va aparte.
             title = title[: -len(publisher_name) - 3].strip()
-        link = ""
-        link_tag = node.find("link")
-        if link_tag is not None:
-            link = (link_tag.get("href") or link_tag.get_text(strip=True) or "").strip()
+        link = _feed_item_link(node, base_url)
         body = node.find(["description", "summary", "content", "encoded"])
         summary = _clean(html_lib.unescape(BeautifulSoup(body.get_text(" ", strip=True), "lxml").get_text(" ", strip=True))) if body else ""
         date_tag = node.find(["pubDate", "updated", "published", "date"])
@@ -1190,7 +1219,7 @@ def feed_items(xml: str) -> list[dict]:
 
 def _feed_candidates(source: Source, xml: str, *, only_relevant: bool = False) -> list[dict]:
     findings = []
-    items = feed_items(xml)
+    items = feed_items(xml, source.url)
     if only_relevant:
         items = [i for i in items if news_item_relevant(i["title"], i["summary"])]
     for item in items[:MAX_ITEMS_PER_SOURCE]:
@@ -1431,20 +1460,29 @@ def _first_paragraph(soup: BeautifulSoup) -> str:
 # --------------------------------------------------------------------------- #
 #  Extraccion robusta de contenido (trafilatura / pypdf)
 # --------------------------------------------------------------------------- #
+def feed_corpus(url: str, items: list[dict], *, summary_chars: int = 400) -> str:
+    """Texto de un canal para la IA: una linea por item con su enlace.
+
+    `evidence_locator` lee ese enlace: la senal queda con la URL de su noticia, no
+    con la del canal. "" si el canal no tiene items.
+    """
+    lines = []
+    for i in items:
+        date = f" ({i['published_date']})" if i["published_date"] else ""
+        lines.append(f"- {i['title']}{date} | {i['url']}\n  {i['summary'][:summary_chars]}")
+    return f"## Canal: {url}\n" + "\n".join(lines) if lines else ""
+
+
 def feed_crawl(landing_url: str, xml: str, *, only_relevant: bool = False) -> dict:
     """Corpus de texto limpio de un canal, con la forma de `crawl_site`.
 
     Asi la IA lee titulos y resumenes, no el XML, y no se recorren enlaces del
     canal (en Google News son redirecciones por JavaScript).
     """
-    items = feed_items(xml)
+    items = feed_items(xml, landing_url)
     if only_relevant:
         items = [i for i in items if news_item_relevant(i["title"], i["summary"])]
-    lines = [
-        f"- {i['title']} ({i['published_date']}) | {i['url']}\n  {i['summary'][:400]}"
-        for i in items[:MAX_ITEMS_PER_SOURCE]
-    ]
-    combined = f"## Canal: {landing_url}\n" + "\n".join(lines) if lines else ""
+    combined = feed_corpus(landing_url, items[:MAX_ITEMS_PER_SOURCE])
     return {
         "landing_url": landing_url,
         "pages": [{"url": landing_url, "title": "Canal RSS", "text": combined, "html": "", "role": "entrada"}] if combined else [],
@@ -1767,8 +1805,8 @@ def crawl_candidates(crawl: dict | None) -> list[dict]:
     out: list[dict] = []
     for page in crawl.get("pages") or []:
         url = page.get("url") or ""
-        if not url or _normalize_url(url) == landing:
-            continue
+        if not url or _normalize_url(url) == landing or page.get("feed"):
+            continue  # un canal es un listado, no una ficha
         title = _clean(page.get("title") or "")
         while _TITLE_SITE_SUFFIX.search(title):
             title = _TITLE_SITE_SUFFIX.sub("", title).strip()
@@ -2531,6 +2569,15 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
         scope = [source.id, *siblings]
         dedup_state = signal_dedup.consolidate(db, scope)
         by_name: dict[str, Finding] = dedup_state["index"]
+        # La URL de la senal es la de su noticia, no la del canal, y nunca un servidor
+        # de pruebas. Lo ya guardado se corrige igual, salvo lo que trabajo el equipo.
+        from . import link_hosts, link_resolver
+
+        feeds = link_resolver.feeds_in(landing_url, "" if is_pdf else text, crawl)
+        public_links = link_hosts.PublicLinks()
+        findings_data = link_resolver.exact_urls(findings_data, feeds, public_links, landing_url)
+        repaired = link_resolver.repair_stored(db, source, feeds, public_links)
+        relinked += len(repaired)
         seen_now = datetime.now(timezone.utc)
         keys_this_run: set[str] = set()
         repeated = 0
@@ -2570,8 +2617,14 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
                     signal_dedup.register_repeat(by_name.get(key, exists), seen_at=seen_now)
                 repeated += 1
                 continue
-            if not pipeline and not from_table and _upgrade_general_url(db, source, landing_url, data):
-                relinked += 1
+            old = None if pipeline or from_table else _general_url_match(db, source, landing_url, data)
+            if old is not None:
+                if _upgrade_general_url(db, source, landing_url, data):
+                    relinked += 1
+                else:
+                    # La trabajo el equipo: conserva su enlace y no se duplica.
+                    signal_dedup.register_repeat(old, seen_at=seen_now)
+                    repeated += 1
                 continue
             parsed = parse_row(row) if pipeline else None
             if parsed:
@@ -2651,16 +2704,15 @@ def scrape_source(db: Session, source: Source, triggered_by: str = "sistema") ->
                 if id(finding) in pipeline_parts:
                     row, parsed = pipeline_parts[id(finding)]
                     apply_pipeline_fields(finding, tech, row, parsed, source.title)
+        if new_findings or repaired:
             # RF-001: las senales sin enlace propio se buscan en la pagina ya descargada:
             # enlace exacto si la pagina lo tiene, o enlace que abre y resalta la senal.
             try:
-                from . import link_resolver
-
                 pages_html = {landing_url: text} if text else {}
                 for page in (crawl or {}).get("pages") or []:
                     if page.get("html") and page.get("url"):
                         pages_html.setdefault(page["url"], page["html"])
-                link_resolver.resolve_with_pages(db, source, new_findings, pages_html)
+                link_resolver.resolve_with_pages(db, source, [*new_findings, *repaired], pages_html)
             except Exception:  # noqa: BLE001 - ubicar la senal nunca tumba la captura
                 logging.getLogger(__name__).warning("No se pudo ubicar la señal exacta en %s", source.title, exc_info=True)
 

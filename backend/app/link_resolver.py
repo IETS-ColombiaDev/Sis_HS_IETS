@@ -31,7 +31,7 @@ from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 from sqlalchemy.orm import Session
 
-from . import signal_links
+from . import link_hosts, signal_links
 from .models import Finding, Source, Technology
 
 log = logging.getLogger(__name__)
@@ -132,8 +132,16 @@ class PageIndex:
 
         from bs4 import BeautifulSoup
 
+        from .scraper import is_feed
+
         self.base_url = base_url
         self.anchors: list[tuple[str, str, str]] = []
+        self.feed: Feed | None = None
+        self.text = self.folded = ""
+        if is_feed(html or ""):
+            # Un canal es XML: sus enlaces son los de los items y no se puede resaltar.
+            self.feed = Feed(base_url, html)
+            return
         soup = BeautifulSoup(html or "", "lxml")
         # Datos estructurados: muchas fuentes (p. ej. pipelines de fabricantes) publican
         # ahi la URL propia de cada producto aunque la tabla visible no tenga enlaces.
@@ -165,6 +173,47 @@ class PageIndex:
 
     def contains(self, name: str) -> bool:
         return bool(name) and fold(name) in self.folded
+
+
+class Feed:
+    """Items de un canal RSS o Atom, para encontrar el que corresponde a una senal."""
+
+    def __init__(self, url: str, xml: str):
+        from .scraper import feed_items
+
+        self.url = url
+        self.items = [
+            (keyfold(i["title"]), keyfold(i["summary"]), i["url"])
+            for i in feed_items(xml, url)
+            if i["url"] and not _same_page(i["url"], url)
+        ]
+        # "Abbott" en el canal de abbott.mediaroom.com no distingue un item de otro.
+        self._own = set(re.split(r"[^0-9a-z]+", (urlsplit(url).hostname or "").lower()))
+
+    def link_for(self, technology: str, title: str, quote_text: str = "") -> str:
+        """<link> del item de la senal, o "" si ninguno (o mas de uno) corresponde.
+
+        Busca, en orden, la cita, el titulo y el nombre de la tecnologia, primero en
+        los titulos del canal y luego en los resumenes. Con varias noticias del mismo
+        producto decide el parecido con el titulo; si empatan, no adivina.
+        """
+        from rapidfuzz import fuzz
+
+        wanted = keyfold(title)
+        for name in (quote_text, title, technology, (technology or "").split(" (", 1)[0]):
+            needle = keyfold(name)
+            if len(needle) < MIN_NAME_CHARS or set(needle.split()) <= self._own:
+                continue
+            for field in (0, 1):
+                hits = {item[2]: item[0] for item in self.items if f" {needle} " in f" {item[field]} "}
+                if len(hits) == 1:
+                    return next(iter(hits))
+                if hits:
+                    ranked = sorted(((fuzz.token_sort_ratio(wanted, label), url) for url, label in hits.items()), reverse=True)
+                    if ranked[0][0] - ranked[1][0] >= 5:
+                        return ranked[0][1]
+                    break
+        return ""
 
 
 def _same_page(a: str, b: str) -> bool:
@@ -209,7 +258,7 @@ def match_anchor(
     """URL exacta de la senal si la pagina la enlaza con su nombre; None si no hay o es ambigua."""
     best: dict[str, tuple[int, int]] = {}
     for label, href, context in index.anchors:
-        if _is_page_itself(href, query_url):
+        if _is_page_itself(href, query_url) or link_hosts.is_test_url(href):
             continue
         folded_label = keyfold(label)
         for name in names:
@@ -283,7 +332,11 @@ def resolve_finding(db: Session, finding: Finding, source: Source | None, index:
     """Intenta ubicar una senal de `consulta`. Devuelve el metodo aplicado."""
     names = signal_names(finding)
     if index is not None and names:
-        hit = match_anchor(names, index, source, query_url, title=finding.title or "")
+        if index.feed is not None:
+            href = index.feed.link_for(finding.technology or "", finding.title or "", _quote_of(finding.raw_content))
+            hit = (href, 100) if href and not link_hosts.is_test_url(href) else None
+        else:
+            hit = match_anchor(names, index, source, query_url, title=finding.title or "")
         if hit:
             href, score = hit
             previous = finding.url or ""
@@ -303,7 +356,7 @@ def resolve_finding(db: Session, finding: Finding, source: Source | None, index:
             for tech in db.query(Technology).filter(Technology.finding_id == finding.id).all():
                 tech.url = finding.url
             return "enlace_en_pagina"
-        locator = text_locator(names, index, query_url)
+        locator = text_locator(names, index, query_url) if index.feed is None else None
         if locator:
             url, text = locator
             _set_evidence(
@@ -317,6 +370,8 @@ def resolve_finding(db: Session, finding: Finding, source: Source | None, index:
                 },
             )
             return "resaltado"
+    if index is not None and index.feed is not None:
+        reason = reason or "El canal RSS consultado no trae un ítem que corresponda a la señal."
     why = reason or (
         "La página no trae el nombre de la señal en su HTML (es probable que cargue su contenido con JavaScript)."
         if index is not None
@@ -327,6 +382,78 @@ def resolve_finding(db: Session, finding: Finding, source: Source | None, index:
         resolved={"method": "sin_ubicar", "label": METHOD_LABELS["sin_ubicar"], "reason": why, "at": _now().isoformat()},
     )
     return "sin_ubicar"
+
+
+def _quote_of(raw_content: str | None) -> str:
+    from .evidence_locator import quote_from_raw
+
+    return quote_from_raw(raw_content or "")
+
+
+# --------------------------------------------------------------------------- #
+#  URL de la senal: ni el canal RSS ni un servidor de pruebas
+# --------------------------------------------------------------------------- #
+def feeds_in(landing_url: str, html: str, crawl: dict | None) -> dict[str, Feed]:
+    """Canales leidos en la corrida (la pagina consultada y las visitadas), por URL normalizada."""
+    from .scraper import is_feed
+
+    pages = [(landing_url, html or "")]
+    pages += [(p.get("url") or "", p.get("html") or "") for p in (crawl or {}).get("pages") or []]
+    out: dict[str, Feed] = {}
+    for url, body in pages:
+        key = signal_links._norm(url)  # noqa: SLF001
+        if key and key not in out and is_feed(body):
+            out[key] = Feed(url, body)
+    return out
+
+
+def exact_urls(
+    items: list[dict], feeds: dict[str, Feed], public: link_hosts.PublicLinks, landing_url: str
+) -> list[dict]:
+    """Candidatos de la corrida con la URL de su item del canal y sin servidores de prueba."""
+    out = []
+    for item in items:
+        url = item.get("url") or ""
+        feed = feeds.get(signal_links._norm(url))  # noqa: SLF001
+        if feed is not None:
+            quote_text = _quote_of(item.get("raw_content"))
+            url = feed.link_for(item.get("technology") or "", item.get("title") or "", quote_text) or url
+        url = public.resolve(url, landing_url)
+        out.append(item if url == (item.get("url") or "") else {**item, "url": url[:1020]})
+    return out
+
+
+def repair_stored(
+    db: Session, source: Source, feeds: dict[str, Feed], public: link_hosts.PublicLinks
+) -> list[Finding]:
+    """Corrige las senales guardadas de la fuente que apuntan a un canal leido hoy o a un host de prueba.
+
+    No toca las que el equipo ya trabajo (`signal_dedup.worked_ids`). Las del canal
+    solo se corrigen si su item sigue publicado: un RSS trae unicamente lo mas reciente.
+    """
+    from .signal_dedup import worked_ids
+
+    wrong = [
+        f
+        for f in db.query(Finding).filter(Finding.source_id == source.id).all()
+        if link_hosts.is_test_url(f.url) or signal_links._norm(f.url) in feeds  # noqa: SLF001
+    ]
+    worked = worked_ids(db, wrong) if wrong else set()
+    fixed = []
+    for finding in wrong:
+        if finding.id in worked:
+            continue
+        url = finding.url or ""
+        feed = feeds.get(signal_links._norm(url))  # noqa: SLF001
+        if feed is not None:
+            url = feed.link_for(finding.technology or "", finding.title or "", _quote_of(finding.raw_content)) or url
+        consulted = link_hosts.without_test_host(finding.query_url or "", source.url or "")
+        url = public.resolve(url, consulted)
+        if url == (finding.url or ""):
+            continue
+        signal_links.set_url(db, finding, source, url)
+        fixed.append(finding)
+    return fixed
 
 
 def resolve_with_pages(db: Session, source: Source | None, findings: list[Finding], pages: dict[str, str]) -> dict:
