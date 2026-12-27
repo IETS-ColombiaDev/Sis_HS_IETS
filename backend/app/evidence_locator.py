@@ -21,6 +21,8 @@ _HEADER = re.compile(r"^## (Pagina|Canal): (\S+)")
 _SEARCH_HEADER = "## Resultados de busqueda web"
 # Enlaces que no conservan el fragmento: redirecciones y visores.
 _NO_FRAGMENT_HOSTS = ("news.google.com",)
+# Un canal RSS o Atom es XML: el navegador no resalta nada en el.
+_FEED_URL = re.compile(r"/(feed|rss|atom)/?(\?|$)|\.(rss|atom|xml)(\?|$)|[?&]\w+=(rss2?|atom)(&|$)", re.I)
 MIN_QUOTE_CHARS = 12
 # Nombre de la tecnologia usado como resaltado cuando la senal no trae cita textual.
 MIN_NAME_CHARS = 4
@@ -175,11 +177,11 @@ def text_fragment(quote_text: str) -> str:
 
 
 def with_fragment(url: str, quote_text: str) -> str:
-    """La URL con el fragmento de la cita, salvo PDF, redirecciones o si ya trae fragmento."""
+    """La URL con el fragmento de la cita, salvo PDF, canales, redirecciones o si ya trae fragmento."""
     if not url or not quote_text or "#" in url:
         return url
     low = url.lower()
-    if any(h in low for h in _NO_FRAGMENT_HOSTS) or low.split("?")[0].endswith(".pdf"):
+    if any(h in low for h in _NO_FRAGMENT_HOSTS) or low.split("?")[0].endswith(".pdf") or _FEED_URL.search(url):
         return url
     return url + text_fragment(quote_text)
 

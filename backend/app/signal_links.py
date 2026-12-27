@@ -125,6 +125,26 @@ def classify(url: str, source: Source | None = None, query_url: str = "") -> str
     return "exacto"
 
 
+def set_url(db: Session, finding: Finding, source: Source | None, url: str) -> None:
+    """Cambia la URL de una senal y lo que depende de ella (tipo, verificacion, ubicacion y tecnologia).
+
+    La direccion anterior queda en la evidencia (`previous_url`).
+    """
+    from .models import Technology
+
+    previous = finding.url or ""
+    evidence = dict(finding.evidence or {}) if isinstance(finding.evidence, dict) else {}
+    for key in ("resolved", "locator_url", "locator_text"):
+        evidence.pop(key, None)
+    evidence["previous_url"] = previous
+    finding.evidence = evidence  # se reasigna: SQLAlchemy no ve cambios dentro del dict
+    finding.url = url[:1024]
+    finding.link_type = classify(finding.url, source, finding.query_url or "")
+    finding.link_status = "sin_verificar"
+    for tech in db.query(Technology).filter(Technology.finding_id == finding.id).all():
+        tech.url = finding.url
+
+
 def evidence_for(finding: Finding, query_url: str = "") -> dict:
     """Evidencia de captura: lo que el sistema vio, cuando y donde."""
     from .evidence_locator import quote_from_raw
@@ -253,8 +273,8 @@ def _get(url: str) -> tuple[int, str, str]:
     return resp.status_code, str(resp.url), body
 
 
-def check_url(url: str) -> tuple[str, int, str]:
-    """(estado, codigo HTTP, URL final).
+def check_url(url: str, *, retry: bool = True) -> tuple[str, int, str]:
+    """(estado, codigo HTTP, URL final). Con `retry=False` un fallo de red no se reintenta.
 
     - `ok`: la pagina responde y no dice que el contenido no existe.
     - `caido`: 404, 410 u otro error del sitio, o una pagina de «no encontrado».
@@ -270,6 +290,8 @@ def check_url(url: str) -> tuple[str, int, str]:
     try:
         code, final, body = _get(target)
     except Exception:  # noqa: BLE001
+        if not retry:
+            return "sin_respuesta", 0, ""
         # Un fallo de red suele ser pasajero (el sitio limita las visitas seguidas).
         time.sleep(CHECK_RETRY_PAUSE_S)
         try:

@@ -711,10 +711,13 @@ def persist_record(
         title=record.title,
         weights=screening_weights(db),
     )
+    from . import link_hosts
+
     finding = Finding(
         source_id=source.id,
         title=record.title[:600],
-        url=record.url[:1024],
+        # Un servidor de pruebas no es publico: queda la pagina de la fuente.
+        url=link_hosts.without_test_host(record.url, source.url or "")[:1024],
         summary=record.summary,
         raw_content=json.dumps(payload, default=str)[:8000],
         technology=record.commercial_name[:400],
